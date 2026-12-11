@@ -59,7 +59,7 @@ jobs:
         run: |
           echo ">>> Integrating KernelSU-Next..."
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -
-
+          chmod u+x susfs_hooks.sh && bash susfs_hooks.sh
           echo ">>> Integrating NoMount..."
           curl -LSs "https://raw.githubusercontent.com/maxsteeel/nomount/dev/kernel/setup.sh" | bash -
 

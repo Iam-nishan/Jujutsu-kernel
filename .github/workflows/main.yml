@@ -1,0 +1,200 @@
+name: Build Jujutsu Kernel (KSU + No-KSU)
+
+on:
+  push:
+    branches:
+      - V8
+  workflow_dispatch:
+
+env:
+  KERNEL_ARCH: "arm64"
+  KBUILD_BUILD_USER: "github-actions"
+  KBUILD_BUILD_HOST: "ci-server"
+
+jobs:
+  build_and_package:
+    name: Build Kernel & Package AnyKernel3
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: ksu
+            defconfig: blossom_defconfig
+            zip_suffix: KSU
+          - variant: noksu
+            defconfig: blossom_noksu_defconfig
+            zip_suffix: NoKSU
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex build-essential libssl-dev libelf-dev cpio kmod git zip curl ca-certificates jq \
+            wget libffi-dev zlib1g-dev libreadline-dev libsqlite3-dev libbz2-dev libncurses5-dev libgdbm-dev liblzma-dev tk-dev \
+            ccache
+
+      - name: Configure git
+        run: |
+          git config --global http.sslVerify false
+          git config --global url."https://".insteadOf git://
+
+      - name: Setup Neutron Clang
+        run: |
+          echo ">>> Fetching Neutron Clang via antman..."
+          mkdir -p /tmp/neutron-clang
+          cd /tmp/neutron-clang
+          curl -fsSL -o antman "https://raw.githubusercontent.com/Neutron-Toolchains/antman/main/antman"
+          chmod +x antman
+          ./antman -S
+          echo ">>> Neutron Clang ready"
+          /tmp/neutron-clang/bin/clang --version | head -3
+
+      - name: Integrate KernelSU-Next + NoMount (only for KSU variant)
+        if: matrix.variant == 'ksu'
+        run: |
+          echo ">>> Integrating KernelSU-Next..."
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -
+
+          echo ">>> Integrating NoMount..."
+          curl -LSs "https://raw.githubusercontent.com/maxsteeel/nomount/dev/kernel/setup.sh" | bash -
+
+      - name: Build kernel (${{ matrix.variant }})
+        run: |
+          export PATH="/tmp/neutron-clang/bin:${PATH}"
+          export ARCH=${KERNEL_ARCH}
+          export SUBARCH=arm64
+          export KBUILD_BUILD_USER=${KBUILD_BUILD_USER}
+          export KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST}
+          export CC="ccache clang"
+          export CLANG_TRIPLE="aarch64-linux-gnu-"
+          export CROSS_COMPILE="aarch64-linux-gnu-"
+          export CROSS_COMPILE_ARM32="arm-linux-gnueabi-"
+          export CROSS_COMPILE_COMPAT="arm-linux-gnueabi-"
+          export LD="ld.lld"
+          export AR="llvm-ar"
+          export NM="llvm-nm"
+          export STRIP="llvm-strip"
+          export OBJCOPY="llvm-objcopy"
+          export OBJDUMP="llvm-objdump"
+          export READELF="llvm-readelf"
+          export HOSTCC="clang"
+          export HOSTCXX="clang++"
+          export HOSTAR="llvm-ar"
+          export HOSTLD="ld.lld"
+          export LLVM=1
+          export LLVM_IAS=1
+          export USE_CCACHE=1
+          export CCACHE_DIR=/tmp/ccache
+          mkdir -p "$CCACHE_DIR"
+
+          make O=out mrproper || true
+          mkdir -p out
+
+          echo ">>> Generating ${{ matrix.defconfig }}"
+          make O=out ARCH=${ARCH} ${{ matrix.defconfig }}
+
+          echo ">>> Building Jujutsu Kernel (${{ matrix.variant }})..."
+          make -j$(nproc) \
+            O=out \
+            ARCH=${ARCH} \
+            SUBARCH=arm64 \
+            DTC_EXT=dtc \
+            CLANG_TRIPLE=${CLANG_TRIPLE} \
+            CROSS_COMPILE=${CROSS_COMPILE} \
+            CROSS_COMPILE_ARM32=${CROSS_COMPILE_ARM32} \
+            CROSS_COMPILE_COMPAT=${CROSS_COMPILE_COMPAT} \
+            LD=${LD} \
+            AR=${AR} \
+            NM=${NM} \
+            STRIP=${STRIP} \
+            OBJCOPY=${OBJCOPY} \
+            OBJDUMP=${OBJDUMP} \
+            READELF=${READELF} \
+            HOSTCC=${HOSTCC} \
+            HOSTCXX=${HOSTCXX} \
+            HOSTAR=${HOSTAR} \
+            HOSTLD=${HOSTLD} \
+            LLVM=1 \
+            LLVM_IAS=1 \
+            CC="ccache clang" \
+            2>&1 | tee build-${{ matrix.variant }}.log
+
+      - name: Package AnyKernel3 (${{ matrix.variant }})
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3 anykernel
+          cd anykernel
+          rm -f Image Image.gz Image.gz-dtb dtb *.zip
+
+          if [ -f "../out/arch/${KERNEL_ARCH}/boot/Image.gz" ]; then
+            cp ../out/arch/${KERNEL_ARCH}/boot/Image.gz Image.gz
+            echo "✓ Copied Image.gz"
+          elif [ -f "../out/arch/${KERNEL_ARCH}/boot/Image" ]; then
+            gzip -9 -c ../out/arch/${KERNEL_ARCH}/boot/Image > Image.gz
+            echo "✓ Created Image.gz from Image"
+          else
+            echo "✗ No kernel image found!"
+            ls -lah ../out/arch/${KERNEL_ARCH}/boot/ || true
+            exit 1
+          fi
+
+          if [ -f "../out/arch/${KERNEL_ARCH}/boot/dtb.img" ]; then
+            cp ../out/arch/${KERNEL_ARCH}/boot/dtb.img dtb
+          elif ls ../out/arch/${KERNEL_ARCH}/boot/dtb*.img >/dev/null 2>&1; then
+            cp ../out/arch/${KERNEL_ARCH}/boot/dtb*.img . 2>/dev/null || true
+          fi
+
+          cat > anykernel.sh << 'EOF'
+          ### AnyKernel3 Ramdisk Mod Script
+          properties() { '
+          kernel.string=Jujutsu Kernel for blossom by Nishan Najmal aka kurama9-tails on XDA
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=1
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=blossom
+          device.name2=dandelion
+          device.name3=angelica
+          device.name4=angelican
+          device.name5=cattail
+          device.name6=angelicain
+          supported.versions=
+          supported.patchlevels=
+          supported.vendorpatchlevels=
+          '; }
+
+          BLOCK=/dev/block/by-name/boot;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+
+          . tools/ak3-core.sh;
+
+          split_boot;
+          flash_boot;
+          EOF
+
+          ZIPNAME="Jujutsu-Kernel-${{ matrix.zip_suffix }}-${{ github.sha }}.zip"
+          zip -r9 "../${ZIPNAME}" * -x ".git*" "README*" "*.md" "*.zip" "*placeholder"
+          echo ">>> Created ${ZIPNAME}"
+
+      - name: Upload AnyKernel package (${{ matrix.variant }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jujutsu-Kernel-${{ matrix.zip_suffix }}
+          path: Jujutsu-Kernel-${{ matrix.zip_suffix }}-${{ github.sha }}.zip
+          retention-days: 30
+          compression-level: 0
+
+      - name: Upload build log (${{ matrix.variant }})
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log-${{ matrix.variant }}-${{ github.sha }}
+          path: build-${{ matrix.variant }}.log
+          retention-days: 7

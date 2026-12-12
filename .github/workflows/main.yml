@@ -57,8 +57,8 @@ jobs:
       - name: Integrate KernelSU-Next + NoMount (only for KSU variant)
         if: matrix.variant == 'ksu'
         run: |
-          echo ">>> Integrating KernelSU-Next..."
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -
+          echo ">>> Integrating BakaSU..."
+          curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash
           chmod u+x susfs_hooks.sh && bash susfs_hooks.sh
           echo ">>> Integrating NoMount..."
           curl -LSs "https://raw.githubusercontent.com/maxsteeel/nomount/dev/kernel/setup.sh" | bash -

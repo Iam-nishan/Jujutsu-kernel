@@ -65,7 +65,7 @@ struct page *selinux_kernel_status_page(struct selinux_state *state)
 			 */
 			status->policyload = 0;
 			status->deny_unknown =
-				!security_get_allow_unknown(state);
+			!security_get_allow_unknown(state);
 		}
 	}
 	result = state->ss->status_page;
@@ -80,7 +80,7 @@ struct page *selinux_kernel_status_page(struct selinux_state *state)
  * It updates status of the current enforcing/permissive mode.
  */
 void selinux_status_update_setenforce(struct selinux_state *state,
-				      int enforcing)
+									  int enforcing)
 {
 	struct selinux_kernel_status   *status;
 
@@ -106,7 +106,7 @@ void selinux_status_update_setenforce(struct selinux_state *state,
  * setting of deny_unknown.
  */
 void selinux_status_update_policyload(struct selinux_state *state,
-				      int seqno)
+									  int seqno)
 {
 	struct selinux_kernel_status   *status;
 

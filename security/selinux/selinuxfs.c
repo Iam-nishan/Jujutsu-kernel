@@ -34,7 +34,7 @@
 #include <linux/ctype.h>
 
 /* selinuxfs pseudo filesystem for exporting the security policy API.
-   Based on the proc code and the fs/nfsd/nfsctl.c code. */
+ *   Based on the proc code and the fs/nfsd/nfsctl.c code. */
 
 #include "flask.h"
 #include "avc.h"
@@ -121,20 +121,20 @@ static void selinux_fs_info_free(struct super_block *sb)
 
 #define TMPBUFLEN	12
 static ssize_t sel_read_enforce(struct file *filp, char __user *buf,
-				size_t count, loff_t *ppos)
+								size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	char tmpbuf[TMPBUFLEN];
 	ssize_t length;
 
 	length = scnprintf(tmpbuf, TMPBUFLEN, "%d",
-			   enforcing_enabled(fsi->state));
+					   enforcing_enabled(fsi->state));
 	return simple_read_from_buffer(buf, count, ppos, tmpbuf, length);
 }
 
 #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
 static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
-				 size_t count, loff_t *ppos)
+								 size_t count, loff_t *ppos)
 
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
@@ -163,17 +163,17 @@ static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
 	old_value = enforcing_enabled(state);
 	if (new_value != old_value) {
 		length = avc_has_perm(&selinux_state,
-				      current_sid(), SECINITSID_SECURITY,
-				      SECCLASS_SECURITY, SECURITY__SETENFORCE,
-				      NULL);
+							  current_sid(), SECINITSID_SECURITY,
+							  SECCLASS_SECURITY, SECURITY__SETENFORCE,
+						NULL);
 		if (length)
 			goto out;
 		audit_log(audit_context(), GFP_KERNEL, AUDIT_MAC_STATUS,
-			"enforcing=%d old_enforcing=%d auid=%u ses=%u"
-			" enabled=1 old-enabled=1 lsm=selinux res=1",
+				  "enforcing=%d old_enforcing=%d auid=%u ses=%u"
+				  " enabled=1 old-enabled=1 lsm=selinux res=1",
 			new_value, old_value,
 			from_kuid(&init_user_ns, audit_get_loginuid(current)),
-			audit_get_sessionid(current));
+				  audit_get_sessionid(current));
 		enforcing_set(state, new_value);
 		if (new_value)
 			avc_ss_reset(state->avc, 0);
@@ -183,7 +183,7 @@ static ssize_t sel_write_enforce(struct file *file, const char __user *buf,
 			call_lsm_notifier(LSM_POLICY_CHANGE, NULL);
 	}
 	length = count;
-out:
+	out:
 	kfree(page);
 	return length;
 }
@@ -198,7 +198,7 @@ static const struct file_operations sel_enforce_ops = {
 };
 
 static ssize_t sel_read_handle_unknown(struct file *filp, char __user *buf,
-					size_t count, loff_t *ppos)
+									   size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	struct selinux_state *state = fsi->state;
@@ -206,8 +206,8 @@ static ssize_t sel_read_handle_unknown(struct file *filp, char __user *buf,
 	ssize_t length;
 	ino_t ino = file_inode(filp)->i_ino;
 	int handle_unknown = (ino == SEL_REJECT_UNKNOWN) ?
-		security_get_reject_unknown(state) :
-		!security_get_allow_unknown(state);
+	security_get_reject_unknown(state) :
+	!security_get_allow_unknown(state);
 
 	length = scnprintf(tmpbuf, TMPBUFLEN, "%d", handle_unknown);
 	return simple_read_from_buffer(buf, count, ppos, tmpbuf, length);
@@ -232,19 +232,19 @@ static int sel_open_handle_status(struct inode *inode, struct file *filp)
 }
 
 static ssize_t sel_read_handle_status(struct file *filp, char __user *buf,
-				      size_t count, loff_t *ppos)
+									  size_t count, loff_t *ppos)
 {
 	struct page    *status = filp->private_data;
 
 	BUG_ON(!status);
 
 	return simple_read_from_buffer(buf, count, ppos,
-				       page_address(status),
-				       sizeof(struct selinux_kernel_status));
+								   page_address(status),
+								   sizeof(struct selinux_kernel_status));
 }
 
 static int sel_mmap_handle_status(struct file *filp,
-				  struct vm_area_struct *vma)
+								  struct vm_area_struct *vma)
 {
 	struct page    *status = filp->private_data;
 	unsigned long	size = vma->vm_end - vma->vm_start;
@@ -261,8 +261,8 @@ static int sel_mmap_handle_status(struct file *filp,
 	vma->vm_flags &= ~VM_MAYWRITE;
 
 	return remap_pfn_range(vma, vma->vm_start,
-			       page_to_pfn(status),
-			       size, vma->vm_page_prot);
+						   page_to_pfn(status),
+						   size, vma->vm_page_prot);
 }
 
 const struct file_operations sel_handle_status_ops = {
@@ -274,7 +274,7 @@ const struct file_operations sel_handle_status_ops = {
 
 #ifdef CONFIG_SECURITY_SELINUX_DISABLE
 static ssize_t sel_write_disable(struct file *file, const char __user *buf,
-				 size_t count, loff_t *ppos)
+								 size_t count, loff_t *ppos)
 
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
@@ -311,15 +311,15 @@ static ssize_t sel_write_disable(struct file *file, const char __user *buf,
 		if (length)
 			goto out;
 		audit_log(audit_context(), GFP_KERNEL, AUDIT_MAC_STATUS,
-			"enforcing=%d old_enforcing=%d auid=%u ses=%u"
-			" enabled=0 old-enabled=1 lsm=selinux res=1",
+				  "enforcing=%d old_enforcing=%d auid=%u ses=%u"
+				  " enabled=0 old-enabled=1 lsm=selinux res=1",
 			enforcing, enforcing,
 			from_kuid(&init_user_ns, audit_get_loginuid(current)),
-			audit_get_sessionid(current));
+				  audit_get_sessionid(current));
 	}
 
 	length = count;
-out:
+	out:
 	kfree(page);
 	return length;
 }
@@ -333,7 +333,7 @@ static const struct file_operations sel_disable_ops = {
 };
 
 static ssize_t sel_read_policyvers(struct file *filp, char __user *buf,
-				   size_t count, loff_t *ppos)
+								   size_t count, loff_t *ppos)
 {
 	char tmpbuf[TMPBUFLEN];
 	ssize_t length;
@@ -354,17 +354,17 @@ static int sel_make_policycap(struct selinux_fs_info *fsi);
 
 /* declaration for sel_make_class_dirs */
 static struct dentry *sel_make_dir(struct dentry *dir, const char *name,
-			unsigned long *ino);
+								   unsigned long *ino);
 
 static ssize_t sel_read_mls(struct file *filp, char __user *buf,
-				size_t count, loff_t *ppos)
+							size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	char tmpbuf[TMPBUFLEN];
 	ssize_t length;
 
 	length = scnprintf(tmpbuf, TMPBUFLEN, "%d",
-			   security_mls_enabled(fsi->state));
+					   security_mls_enabled(fsi->state));
 	return simple_read_from_buffer(buf, count, ppos, tmpbuf, length);
 }
 
@@ -390,8 +390,8 @@ static int sel_open_policy(struct inode *inode, struct file *filp)
 	mutex_lock(&fsi->mutex);
 
 	rc = avc_has_perm(&selinux_state,
-			  current_sid(), SECINITSID_SECURITY,
-			  SECCLASS_SECURITY, SECURITY__READ_POLICY, NULL);
+					  current_sid(), SECINITSID_SECURITY,
+					  SECCLASS_SECURITY, SECURITY__READ_POLICY, NULL);
 	if (rc)
 		goto err;
 
@@ -421,7 +421,7 @@ static int sel_open_policy(struct inode *inode, struct file *filp)
 	mutex_unlock(&fsi->mutex);
 
 	return 0;
-err:
+	err:
 	mutex_unlock(&fsi->mutex);
 
 	if (plm)
@@ -446,14 +446,14 @@ static int sel_release_policy(struct inode *inode, struct file *filp)
 }
 
 static ssize_t sel_read_policy(struct file *filp, char __user *buf,
-			       size_t count, loff_t *ppos)
+							   size_t count, loff_t *ppos)
 {
 	struct policy_load_memory *plm = filp->private_data;
 	int ret;
 
 	ret = avc_has_perm(&selinux_state,
-			   current_sid(), SECINITSID_SECURITY,
-			  SECCLASS_SECURITY, SECURITY__READ_POLICY, NULL);
+					   current_sid(), SECINITSID_SECURITY,
+					   SECCLASS_SECURITY, SECURITY__READ_POLICY, NULL);
 	if (ret)
 		return ret;
 
@@ -536,7 +536,7 @@ static int sel_make_policy_nodes(struct selinux_fs_info *fsi)
 }
 
 static ssize_t sel_write_load(struct file *file, const char __user *buf,
-			      size_t count, loff_t *ppos)
+							  size_t count, loff_t *ppos)
 
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
@@ -556,8 +556,8 @@ static ssize_t sel_write_load(struct file *file, const char __user *buf,
 	mutex_lock(&fsi->mutex);
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__LOAD_POLICY, NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__LOAD_POLICY, NULL);
 	if (length)
 		goto out;
 
@@ -583,13 +583,13 @@ static ssize_t sel_write_load(struct file *file, const char __user *buf,
 
 	length = count;
 
-out1:
+	out1:
 	audit_log(audit_context(), GFP_KERNEL, AUDIT_MAC_POLICY_LOAD,
-		"auid=%u ses=%u lsm=selinux res=1",
-		from_kuid(&init_user_ns, audit_get_loginuid(current)),
-		audit_get_sessionid(current));
+			  "auid=%u ses=%u lsm=selinux res=1",
+		   from_kuid(&init_user_ns, audit_get_loginuid(current)),
+			  audit_get_sessionid(current));
 
-out:
+	out:
 	mutex_unlock(&fsi->mutex);
 	vfree(data);
 	return length;
@@ -609,8 +609,8 @@ static ssize_t sel_write_context(struct file *file, char *buf, size_t size)
 	ssize_t length;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__CHECK_CONTEXT, NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__CHECK_CONTEXT, NULL);
 	if (length)
 		goto out;
 
@@ -625,19 +625,19 @@ static ssize_t sel_write_context(struct file *file, char *buf, size_t size)
 	length = -ERANGE;
 	if (len > SIMPLE_TRANSACTION_LIMIT) {
 		pr_err("SELinux: %s:  context size (%u) exceeds "
-			"payload max\n", __func__, len);
+		"payload max\n", __func__, len);
 		goto out;
 	}
 
 	memcpy(buf, canon, len);
 	length = len;
-out:
+	out:
 	kfree(canon);
 	return length;
 }
 
 static ssize_t sel_read_checkreqprot(struct file *filp, char __user *buf,
-				     size_t count, loff_t *ppos)
+									 size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	char tmpbuf[TMPBUFLEN];
@@ -648,7 +648,7 @@ static ssize_t sel_read_checkreqprot(struct file *filp, char __user *buf,
 }
 
 static ssize_t sel_write_checkreqprot(struct file *file, const char __user *buf,
-				      size_t count, loff_t *ppos)
+									  size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
 	char *page;
@@ -656,9 +656,9 @@ static ssize_t sel_write_checkreqprot(struct file *file, const char __user *buf,
 	unsigned int new_value;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__SETCHECKREQPROT,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__SETCHECKREQPROT,
+					   NULL);
 	if (length)
 		return length;
 
@@ -679,7 +679,7 @@ static ssize_t sel_write_checkreqprot(struct file *file, const char __user *buf,
 
 	fsi->state->checkreqprot = new_value ? 1 : 0;
 	length = count;
-out:
+	out:
 	kfree(page);
 	return length;
 }
@@ -690,8 +690,8 @@ static const struct file_operations sel_checkreqprot_ops = {
 };
 
 static ssize_t sel_write_validatetrans(struct file *file,
-					const char __user *buf,
-					size_t count, loff_t *ppos)
+									   const char __user *buf,
+									   size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
 	struct selinux_state *state = fsi->state;
@@ -702,8 +702,8 @@ static ssize_t sel_write_validatetrans(struct file *file,
 	int rc;
 
 	rc = avc_has_perm(&selinux_state,
-			  current_sid(), SECINITSID_SECURITY,
-			  SECCLASS_SECURITY, SECURITY__VALIDATE_TRANS, NULL);
+					  current_sid(), SECINITSID_SECURITY,
+					  SECCLASS_SECURITY, SECURITY__VALIDATE_TRANS, NULL);
 	if (rc)
 		goto out;
 
@@ -755,7 +755,7 @@ static ssize_t sel_write_validatetrans(struct file *file,
 	rc = security_validate_transition_user(state, osid, nsid, tsid, tclass);
 	if (!rc)
 		rc = count;
-out:
+	out:
 	kfree(req);
 	kfree(oldcon);
 	kfree(newcon);
@@ -831,8 +831,8 @@ static ssize_t sel_write_access(struct file *file, char *buf, size_t size)
 	ssize_t length;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__COMPUTE_AV, NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__COMPUTE_AV, NULL);
 	if (length)
 		goto out;
 
@@ -861,11 +861,11 @@ static ssize_t sel_write_access(struct file *file, char *buf, size_t size)
 	security_compute_av_user(state, ssid, tsid, tclass, &avd);
 
 	length = scnprintf(buf, SIMPLE_TRANSACTION_LIMIT,
-			  "%x %x %x %x %u %x",
-			  avd.allowed, 0xffffffff,
-			  avd.auditallow, avd.auditdeny,
-			  avd.seqno, avd.flags);
-out:
+					   "%x %x %x %x %u %x",
+					avd.allowed, 0xffffffff,
+					avd.auditallow, avd.auditdeny,
+					avd.seqno, avd.flags);
+	out:
 	kfree(tcon);
 	kfree(scon);
 	return length;
@@ -885,9 +885,9 @@ static ssize_t sel_write_create(struct file *file, char *buf, size_t size)
 	int nargs;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__COMPUTE_CREATE,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__COMPUTE_CREATE,
+					   NULL);
 	if (length)
 		goto out;
 
@@ -950,7 +950,7 @@ static ssize_t sel_write_create(struct file *file, char *buf, size_t size)
 		goto out;
 
 	length = security_transition_sid_user(state, ssid, tsid, tclass,
-					      objname, &newsid);
+										  objname, &newsid);
 	if (length)
 		goto out;
 
@@ -961,13 +961,13 @@ static ssize_t sel_write_create(struct file *file, char *buf, size_t size)
 	length = -ERANGE;
 	if (len > SIMPLE_TRANSACTION_LIMIT) {
 		pr_err("SELinux: %s:  context size (%u) exceeds "
-			"payload max\n", __func__, len);
+		"payload max\n", __func__, len);
 		goto out;
 	}
 
 	memcpy(buf, newcon, len);
 	length = len;
-out:
+	out:
 	kfree(newcon);
 	kfree(namebuf);
 	kfree(tcon);
@@ -987,9 +987,9 @@ static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size)
 	u32 len;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__COMPUTE_RELABEL,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__COMPUTE_RELABEL,
+					   NULL);
 	if (length)
 		goto out;
 
@@ -1029,7 +1029,7 @@ static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size)
 
 	memcpy(buf, newcon, len);
 	length = len;
-out:
+	out:
 	kfree(newcon);
 	kfree(tcon);
 	kfree(scon);
@@ -1048,9 +1048,9 @@ static ssize_t sel_write_user(struct file *file, char *buf, size_t size)
 	u32 len, nsids;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__COMPUTE_USER,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__COMPUTE_USER,
+					   NULL);
 	if (length)
 		goto out;
 
@@ -1094,7 +1094,7 @@ static ssize_t sel_write_user(struct file *file, char *buf, size_t size)
 		ptr += len;
 		length += len;
 	}
-out:
+	out:
 	kfree(sids);
 	kfree(user);
 	kfree(con);
@@ -1113,9 +1113,9 @@ static ssize_t sel_write_member(struct file *file, char *buf, size_t size)
 	u32 len;
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__COMPUTE_MEMBER,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__COMPUTE_MEMBER,
+					   NULL);
 	if (length)
 		goto out;
 
@@ -1152,13 +1152,13 @@ static ssize_t sel_write_member(struct file *file, char *buf, size_t size)
 	length = -ERANGE;
 	if (len > SIMPLE_TRANSACTION_LIMIT) {
 		pr_err("SELinux: %s:  context size (%u) exceeds "
-			"payload max\n", __func__, len);
+		"payload max\n", __func__, len);
 		goto out;
 	}
 
 	memcpy(buf, newcon, len);
 	length = len;
-out:
+	out:
 	kfree(newcon);
 	kfree(tcon);
 	kfree(scon);
@@ -1177,7 +1177,7 @@ static struct inode *sel_make_inode(struct super_block *sb, int mode)
 }
 
 static ssize_t sel_read_bool(struct file *filep, char __user *buf,
-			     size_t count, loff_t *ppos)
+							 size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filep)->i_sb->s_fs_info;
 	char *page = NULL;
@@ -1191,7 +1191,7 @@ static ssize_t sel_read_bool(struct file *filep, char __user *buf,
 
 	ret = -EINVAL;
 	if (index >= fsi->bool_num || strcmp(name,
-					     fsi->bool_pending_names[index]))
+		fsi->bool_pending_names[index]))
 		goto out_unlock;
 
 	ret = -ENOMEM;
@@ -1205,20 +1205,20 @@ static ssize_t sel_read_bool(struct file *filep, char __user *buf,
 		goto out_unlock;
 	}
 	length = scnprintf(page, PAGE_SIZE, "%d %d", cur_enforcing,
-			  fsi->bool_pending_values[index]);
+					   fsi->bool_pending_values[index]);
 	mutex_unlock(&fsi->mutex);
 	ret = simple_read_from_buffer(buf, count, ppos, page, length);
-out_free:
+	out_free:
 	free_page((unsigned long)page);
 	return ret;
 
-out_unlock:
+	out_unlock:
 	mutex_unlock(&fsi->mutex);
 	goto out_free;
 }
 
 static ssize_t sel_write_bool(struct file *filep, const char __user *buf,
-			      size_t count, loff_t *ppos)
+							  size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filep)->i_sb->s_fs_info;
 	char *page = NULL;
@@ -1241,15 +1241,15 @@ static ssize_t sel_write_bool(struct file *filep, const char __user *buf,
 	mutex_lock(&fsi->mutex);
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__SETBOOL,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__SETBOOL,
+					   NULL);
 	if (length)
 		goto out;
 
 	length = -EINVAL;
 	if (index >= fsi->bool_num || strcmp(name,
-					     fsi->bool_pending_names[index]))
+		fsi->bool_pending_names[index]))
 		goto out;
 
 	length = -EINVAL;
@@ -1262,7 +1262,7 @@ static ssize_t sel_write_bool(struct file *filep, const char __user *buf,
 	fsi->bool_pending_values[index] = new_value;
 	length = count;
 
-out:
+	out:
 	mutex_unlock(&fsi->mutex);
 	kfree(page);
 	return length;
@@ -1275,8 +1275,8 @@ static const struct file_operations sel_bool_ops = {
 };
 
 static ssize_t sel_commit_bools_write(struct file *filep,
-				      const char __user *buf,
-				      size_t count, loff_t *ppos)
+									  const char __user *buf,
+									  size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filep)->i_sb->s_fs_info;
 	char *page = NULL;
@@ -1297,9 +1297,9 @@ static ssize_t sel_commit_bools_write(struct file *filep,
 	mutex_lock(&fsi->mutex);
 
 	length = avc_has_perm(&selinux_state,
-			      current_sid(), SECINITSID_SECURITY,
-			      SECCLASS_SECURITY, SECURITY__SETBOOL,
-			      NULL);
+						  current_sid(), SECINITSID_SECURITY,
+						  SECCLASS_SECURITY, SECURITY__SETBOOL,
+					   NULL);
 	if (length)
 		goto out;
 
@@ -1310,12 +1310,12 @@ static ssize_t sel_commit_bools_write(struct file *filep,
 	length = 0;
 	if (new_value && fsi->bool_pending_values)
 		length = security_set_bools(fsi->state, fsi->bool_num,
-					    fsi->bool_pending_values);
+									fsi->bool_pending_values);
 
-	if (!length)
-		length = count;
+		if (!length)
+			length = count;
 
-out:
+	out:
 	mutex_unlock(&fsi->mutex);
 	kfree(page);
 	return length;
@@ -1390,10 +1390,10 @@ static int sel_make_bools(struct selinux_fs_info *fsi)
 
 		isec = selinux_inode(inode);
 		ret = security_genfs_sid(fsi->state, "selinuxfs", page,
-					 SECCLASS_FILE, &sid);
+								 SECCLASS_FILE, &sid);
 		if (ret) {
 			pr_warn_ratelimited("SELinux: no sid found, defaulting to security isid for %s\n",
-					   page);
+								page);
 			sid = SECINITSID_SECURITY;
 		}
 
@@ -1409,7 +1409,7 @@ static int sel_make_bools(struct selinux_fs_info *fsi)
 
 	free_page((unsigned long)page);
 	return 0;
-out:
+	out:
 	free_page((unsigned long)page);
 
 	if (names) {
@@ -1424,7 +1424,7 @@ out:
 }
 
 static ssize_t sel_read_avc_cache_threshold(struct file *filp, char __user *buf,
-					    size_t count, loff_t *ppos)
+											size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	struct selinux_state *state = fsi->state;
@@ -1432,13 +1432,13 @@ static ssize_t sel_read_avc_cache_threshold(struct file *filp, char __user *buf,
 	ssize_t length;
 
 	length = scnprintf(tmpbuf, TMPBUFLEN, "%u",
-			   avc_get_cache_threshold(state->avc));
+					   avc_get_cache_threshold(state->avc));
 	return simple_read_from_buffer(buf, count, ppos, tmpbuf, length);
 }
 
 static ssize_t sel_write_avc_cache_threshold(struct file *file,
-					     const char __user *buf,
-					     size_t count, loff_t *ppos)
+											 const char __user *buf,
+											 size_t count, loff_t *ppos)
 
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
@@ -1448,9 +1448,9 @@ static ssize_t sel_write_avc_cache_threshold(struct file *file,
 	unsigned int new_value;
 
 	ret = avc_has_perm(&selinux_state,
-			   current_sid(), SECINITSID_SECURITY,
-			   SECCLASS_SECURITY, SECURITY__SETSECPARAM,
-			   NULL);
+					   current_sid(), SECINITSID_SECURITY,
+					   SECCLASS_SECURITY, SECURITY__SETSECPARAM,
+					NULL);
 	if (ret)
 		return ret;
 
@@ -1472,13 +1472,13 @@ static ssize_t sel_write_avc_cache_threshold(struct file *file,
 	avc_set_cache_threshold(state->avc, new_value);
 
 	ret = count;
-out:
+	out:
 	kfree(page);
 	return ret;
 }
 
 static ssize_t sel_read_avc_hash_stats(struct file *filp, char __user *buf,
-				       size_t count, loff_t *ppos)
+									   size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	struct selinux_state *state = fsi->state;
@@ -1498,7 +1498,7 @@ static ssize_t sel_read_avc_hash_stats(struct file *filp, char __user *buf,
 }
 
 static ssize_t sel_read_sidtab_hash_stats(struct file *filp, char __user *buf,
-					size_t count, loff_t *ppos)
+										  size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(filp)->i_sb->s_fs_info;
 	struct selinux_state *state = fsi->state;
@@ -1512,8 +1512,8 @@ static ssize_t sel_read_sidtab_hash_stats(struct file *filp, char __user *buf,
 	length = security_sidtab_hash_stats(state, page);
 	if (length >= 0)
 		length = simple_read_from_buffer(buf, count, ppos, page,
-						length);
-	free_page((unsigned long)page);
+										 length);
+		free_page((unsigned long)page);
 
 	return length;
 }
@@ -1570,14 +1570,14 @@ static int sel_avc_stats_seq_show(struct seq_file *seq, void *v)
 
 	if (v == SEQ_START_TOKEN) {
 		seq_puts(seq,
-			 "lookups hits misses allocations reclaims frees\n");
+				 "lookups hits misses allocations reclaims frees\n");
 	} else {
 		unsigned int lookups = st->lookups;
 		unsigned int misses = st->misses;
 		unsigned int hits = lookups - misses;
 		seq_printf(seq, "%u %u %u %u %u %u\n", lookups,
-			   hits, misses, st->allocations,
-			   st->reclaims, st->frees);
+				   hits, misses, st->allocations,
+			 st->reclaims, st->frees);
 	}
 	return 0;
 }
@@ -1612,11 +1612,11 @@ static int sel_make_avc_files(struct dentry *dir)
 	int i;
 	static const struct tree_descr files[] = {
 		{ "cache_threshold",
-		  &sel_avc_cache_threshold_ops, S_IRUGO|S_IWUSR },
-		{ "hash_stats", &sel_avc_hash_stats_ops, S_IRUGO },
-#ifdef CONFIG_SECURITY_SELINUX_AVC_STATS
-		{ "cache_stats", &sel_avc_cache_stats_ops, S_IRUGO },
-#endif
+			&sel_avc_cache_threshold_ops, S_IRUGO|S_IWUSR },
+			{ "hash_stats", &sel_avc_hash_stats_ops, S_IRUGO },
+			#ifdef CONFIG_SECURITY_SELINUX_AVC_STATS
+			{ "cache_stats", &sel_avc_cache_stats_ops, S_IRUGO },
+			#endif
 	};
 
 	for (i = 0; i < ARRAY_SIZE(files); i++) {
@@ -1673,7 +1673,7 @@ static int sel_make_ss_files(struct dentry *dir)
 }
 
 static ssize_t sel_read_initcon(struct file *file, char __user *buf,
-				size_t count, loff_t *ppos)
+								size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
 	char *con;
@@ -1741,7 +1741,7 @@ static inline u32 sel_ino_to_perm(unsigned long ino)
 }
 
 static ssize_t sel_read_class(struct file *file, char __user *buf,
-				size_t count, loff_t *ppos)
+							  size_t count, loff_t *ppos)
 {
 	unsigned long ino = file_inode(file)->i_ino;
 	char res[TMPBUFLEN];
@@ -1755,7 +1755,7 @@ static const struct file_operations sel_class_ops = {
 };
 
 static ssize_t sel_read_perm(struct file *file, char __user *buf,
-				size_t count, loff_t *ppos)
+							 size_t count, loff_t *ppos)
 {
 	unsigned long ino = file_inode(file)->i_ino;
 	char res[TMPBUFLEN];
@@ -1769,7 +1769,7 @@ static const struct file_operations sel_perm_ops = {
 };
 
 static ssize_t sel_read_policycap(struct file *file, char __user *buf,
-				  size_t count, loff_t *ppos)
+								  size_t count, loff_t *ppos)
 {
 	struct selinux_fs_info *fsi = file_inode(file)->i_sb->s_fs_info;
 	int value;
@@ -1789,7 +1789,7 @@ static const struct file_operations sel_policycap_ops = {
 };
 
 static int sel_make_perm_files(char *objclass, int classvalue,
-				struct dentry *dir)
+							   struct dentry *dir)
 {
 	struct selinux_fs_info *fsi = dir->d_sb->s_fs_info;
 	int i, rc, nperms;
@@ -1821,7 +1821,7 @@ static int sel_make_perm_files(char *objclass, int classvalue,
 		d_add(dentry, inode);
 	}
 	rc = 0;
-out:
+	out:
 	for (i = 0; i < nperms; i++)
 		kfree(perms[i]);
 	kfree(perms);
@@ -1829,7 +1829,7 @@ out:
 }
 
 static int sel_make_class_dir_entries(char *classname, int index,
-					struct dentry *dir)
+									  struct dentry *dir)
 {
 	struct super_block *sb = dir->d_sb;
 	struct selinux_fs_info *fsi = sb->s_fs_info;
@@ -1880,7 +1880,7 @@ static int sel_make_classes(struct selinux_fs_info *fsi)
 		struct dentry *class_name_dir;
 
 		class_name_dir = sel_make_dir(fsi->class_dir, classes[i],
-					      &fsi->last_class_ino);
+									  &fsi->last_class_ino);
 		if (IS_ERR(class_name_dir)) {
 			rc = PTR_ERR(class_name_dir);
 			goto out;
@@ -1888,12 +1888,12 @@ static int sel_make_classes(struct selinux_fs_info *fsi)
 
 		/* i+1 since class values are 1-indexed */
 		rc = sel_make_class_dir_entries(classes[i], i + 1,
-				class_name_dir);
+										class_name_dir);
 		if (rc)
 			goto out;
 	}
 	rc = 0;
-out:
+	out:
 	for (i = 0; i < nclasses; i++)
 		kfree(classes[i]);
 	kfree(classes);
@@ -1911,9 +1911,9 @@ static int sel_make_policycap(struct selinux_fs_info *fsi)
 	for (iter = 0; iter <= POLICYDB_CAPABILITY_MAX; iter++) {
 		if (iter < ARRAY_SIZE(selinux_policycap_names))
 			dentry = d_alloc_name(fsi->policycap_dir,
-					      selinux_policycap_names[iter]);
-		else
-			dentry = d_alloc_name(fsi->policycap_dir, "unknown");
+								  selinux_policycap_names[iter]);
+			else
+				dentry = d_alloc_name(fsi->policycap_dir, "unknown");
 
 		if (dentry == NULL)
 			return -ENOMEM;
@@ -1933,7 +1933,7 @@ static int sel_make_policycap(struct selinux_fs_info *fsi)
 }
 
 static struct dentry *sel_make_dir(struct dentry *dir, const char *name,
-			unsigned long *ino)
+								   unsigned long *ino)
 {
 	struct dentry *dentry = d_alloc_name(dir, name);
 	struct inode *inode;
@@ -1988,8 +1988,8 @@ static int sel_fill_super(struct super_block *sb, struct fs_context *fc)
 		[SEL_STATUS] = {"status", &sel_handle_status_ops, S_IRUGO},
 		[SEL_POLICY] = {"policy", &sel_policy_ops, S_IRUGO},
 		[SEL_VALIDATE_TRANS] = {"validatetrans", &sel_transition_ops,
-					S_IWUGO},
-		/* last one */ {""}
+			S_IWUGO},
+			/* last one */ {""}
 	};
 
 	ret = selinux_fs_info_create(sb);
@@ -2067,7 +2067,7 @@ static int sel_fill_super(struct super_block *sb, struct fs_context *fc)
 	}
 
 	fsi->policycap_dir = sel_make_dir(sb->s_root, "policy_capabilities",
-					  &fsi->last_ino);
+									  &fsi->last_ino);
 	if (IS_ERR(fsi->policycap_dir)) {
 		ret = PTR_ERR(fsi->policycap_dir);
 		fsi->policycap_dir = NULL;
@@ -2078,9 +2078,9 @@ static int sel_fill_super(struct super_block *sb, struct fs_context *fc)
 	if (ret)
 		goto err;
 	return 0;
-err:
+	err:
 	pr_err("SELinux: %s:  failed while creating inodes\n",
-		__func__);
+		   __func__);
 
 	selinux_fs_info_free(sb);
 
@@ -2120,7 +2120,7 @@ struct path selinux_null;
 static int __init init_sel_fs(void)
 {
 	struct qstr null_name = QSTR_INIT(NULL_FILE_NAME,
-					  sizeof(NULL_FILE_NAME)-1);
+									  sizeof(NULL_FILE_NAME)-1);
 	int err;
 
 	if (!selinux_enabled_boot)
@@ -2143,7 +2143,7 @@ static int __init init_sel_fs(void)
 		selinuxfs_mount = NULL;
 	}
 	selinux_null.dentry = d_hash_and_lookup(selinux_null.mnt->mnt_root,
-						&null_name);
+											&null_name);
 	if (IS_ERR(selinux_null.dentry)) {
 		pr_err("selinuxfs:  could not lookup null!\n");
 		err = PTR_ERR(selinux_null.dentry);

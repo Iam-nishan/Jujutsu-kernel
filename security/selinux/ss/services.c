@@ -90,20 +90,20 @@ void selinux_ss_init(struct selinux_ss **ss)
 
 /* Forward declaration. */
 static int context_struct_to_string(struct policydb *policydb,
-				    struct context *context,
-				    char **scontext,
-				    u32 *scontext_len);
+									struct context *context,
+									char **scontext,
+									u32 *scontext_len);
 
-void context_struct_compute_av(struct policydb *policydb,
-				      struct context *scontext,
-				      struct context *tcontext,
-				      u16 tclass,
-				      struct av_decision *avd,
-				      struct extended_perms *xperms);
+static void context_struct_compute_av(struct policydb *policydb,
+									  struct context *scontext,
+									  struct context *tcontext,
+									  u16 tclass,
+									  struct av_decision *avd,
+									  struct extended_perms *xperms);
 
 static int selinux_set_mapping(struct policydb *pol,
-			       struct security_class_mapping *map,
-			       struct selinux_map *out_map)
+							   struct security_class_mapping *map,
+							   struct selinux_map *out_map)
 {
 	u16 i, j;
 	unsigned k;
@@ -136,7 +136,7 @@ static int selinux_set_mapping(struct policydb *pol,
 		p_out->value = string_to_security_class(pol, p_in->name);
 		if (!p_out->value) {
 			pr_info("SELinux:  Class %s not defined in policy.\n",
-			       p_in->name);
+					p_in->name);
 			if (pol->reject_unknown)
 				goto err;
 			p_out->num_perms = 0;
@@ -152,10 +152,10 @@ static int selinux_set_mapping(struct policydb *pol,
 				continue;
 			}
 			p_out->perms[k] = string_to_av_perm(pol, p_out->value,
-							    p_in->perms[k]);
+												p_in->perms[k]);
 			if (!p_out->perms[k]) {
 				pr_info("SELinux:  Permission %s in class %s not defined in policy.\n",
-				       p_in->perms[k], p_in->name);
+						p_in->perms[k], p_in->name);
 				if (pol->reject_unknown)
 					goto err;
 				print_unknown_handle = true;
@@ -168,11 +168,11 @@ static int selinux_set_mapping(struct policydb *pol,
 
 	if (print_unknown_handle)
 		pr_info("SELinux: the above unknown classes and permissions will be %s\n",
-		       pol->allow_unknown ? "allowed" : "denied");
+				pol->allow_unknown ? "allowed" : "denied");
 
-	out_map->size = i;
+		out_map->size = i;
 	return 0;
-err:
+	err:
 	kfree(out_map->mapping);
 	out_map->mapping = NULL;
 	return -EINVAL;
@@ -206,8 +206,8 @@ static u16 map_class(struct selinux_map *map, u16 pol_value)
 }
 
 static void map_decision(struct selinux_map *map,
-			 u16 tclass, struct av_decision *avd,
-			 int allow_unknown)
+						 u16 tclass, struct av_decision *avd,
+						 int allow_unknown)
 {
 	if (tclass < map->size) {
 		struct selinux_mapping *mapping = &map->mapping[tclass];
@@ -263,10 +263,10 @@ int security_mls_enabled(struct selinux_state *state)
  * constraint_expr_eval should pass in NULL for xcontext.
  */
 static int constraint_expr_eval(struct policydb *policydb,
-				struct context *scontext,
-				struct context *tcontext,
-				struct context *xcontext,
-				struct constraint_expr *cexpr)
+								struct context *scontext,
+								struct context *tcontext,
+								struct context *xcontext,
+								struct constraint_expr *cexpr)
 {
 	u32 val1, val2;
 	struct context *c;
@@ -278,122 +278,122 @@ static int constraint_expr_eval(struct policydb *policydb,
 
 	for (e = cexpr; e; e = e->next) {
 		switch (e->expr_type) {
-		case CEXPR_NOT:
-			BUG_ON(sp < 0);
-			s[sp] = !s[sp];
-			break;
-		case CEXPR_AND:
-			BUG_ON(sp < 1);
-			sp--;
-			s[sp] &= s[sp + 1];
-			break;
-		case CEXPR_OR:
-			BUG_ON(sp < 1);
-			sp--;
-			s[sp] |= s[sp + 1];
-			break;
-		case CEXPR_ATTR:
-			if (sp == (CEXPR_MAXDEPTH - 1))
-				return 0;
+			case CEXPR_NOT:
+				BUG_ON(sp < 0);
+				s[sp] = !s[sp];
+				break;
+			case CEXPR_AND:
+				BUG_ON(sp < 1);
+				sp--;
+				s[sp] &= s[sp + 1];
+				break;
+			case CEXPR_OR:
+				BUG_ON(sp < 1);
+				sp--;
+				s[sp] |= s[sp + 1];
+				break;
+			case CEXPR_ATTR:
+				if (sp == (CEXPR_MAXDEPTH - 1))
+					return 0;
 			switch (e->attr) {
-			case CEXPR_USER:
-				val1 = scontext->user;
-				val2 = tcontext->user;
-				break;
-			case CEXPR_TYPE:
-				val1 = scontext->type;
-				val2 = tcontext->type;
-				break;
-			case CEXPR_ROLE:
-				val1 = scontext->role;
-				val2 = tcontext->role;
-				r1 = policydb->role_val_to_struct[val1 - 1];
-				r2 = policydb->role_val_to_struct[val2 - 1];
-				switch (e->op) {
-				case CEXPR_DOM:
-					s[++sp] = ebitmap_get_bit(&r1->dominates,
-								  val2 - 1);
-					continue;
-				case CEXPR_DOMBY:
-					s[++sp] = ebitmap_get_bit(&r2->dominates,
-								  val1 - 1);
-					continue;
-				case CEXPR_INCOMP:
-					s[++sp] = (!ebitmap_get_bit(&r1->dominates,
-								    val2 - 1) &&
-						   !ebitmap_get_bit(&r2->dominates,
-								    val1 - 1));
-					continue;
-				default:
+				case CEXPR_USER:
+					val1 = scontext->user;
+					val2 = tcontext->user;
 					break;
-				}
-				break;
-			case CEXPR_L1L2:
-				l1 = &(scontext->range.level[0]);
-				l2 = &(tcontext->range.level[0]);
-				goto mls_ops;
-			case CEXPR_L1H2:
-				l1 = &(scontext->range.level[0]);
-				l2 = &(tcontext->range.level[1]);
-				goto mls_ops;
-			case CEXPR_H1L2:
-				l1 = &(scontext->range.level[1]);
-				l2 = &(tcontext->range.level[0]);
-				goto mls_ops;
-			case CEXPR_H1H2:
-				l1 = &(scontext->range.level[1]);
-				l2 = &(tcontext->range.level[1]);
-				goto mls_ops;
-			case CEXPR_L1H1:
-				l1 = &(scontext->range.level[0]);
-				l2 = &(scontext->range.level[1]);
-				goto mls_ops;
-			case CEXPR_L2H2:
-				l1 = &(tcontext->range.level[0]);
-				l2 = &(tcontext->range.level[1]);
-				goto mls_ops;
-mls_ops:
-			switch (e->op) {
-			case CEXPR_EQ:
-				s[++sp] = mls_level_eq(l1, l2);
-				continue;
-			case CEXPR_NEQ:
-				s[++sp] = !mls_level_eq(l1, l2);
-				continue;
-			case CEXPR_DOM:
-				s[++sp] = mls_level_dom(l1, l2);
-				continue;
-			case CEXPR_DOMBY:
-				s[++sp] = mls_level_dom(l2, l1);
-				continue;
-			case CEXPR_INCOMP:
-				s[++sp] = mls_level_incomp(l2, l1);
-				continue;
-			default:
-				BUG();
-				return 0;
-			}
-			break;
-			default:
-				BUG();
-				return 0;
+				case CEXPR_TYPE:
+					val1 = scontext->type;
+					val2 = tcontext->type;
+					break;
+				case CEXPR_ROLE:
+					val1 = scontext->role;
+					val2 = tcontext->role;
+					r1 = policydb->role_val_to_struct[val1 - 1];
+					r2 = policydb->role_val_to_struct[val2 - 1];
+					switch (e->op) {
+						case CEXPR_DOM:
+							s[++sp] = ebitmap_get_bit(&r1->dominates,
+													  val2 - 1);
+							continue;
+						case CEXPR_DOMBY:
+							s[++sp] = ebitmap_get_bit(&r2->dominates,
+													  val1 - 1);
+							continue;
+						case CEXPR_INCOMP:
+							s[++sp] = (!ebitmap_get_bit(&r1->dominates,
+														val2 - 1) &&
+														!ebitmap_get_bit(&r2->dominates,
+																		 val1 - 1));
+							continue;
+						default:
+							break;
+					}
+					break;
+						case CEXPR_L1L2:
+							l1 = &(scontext->range.level[0]);
+							l2 = &(tcontext->range.level[0]);
+							goto mls_ops;
+						case CEXPR_L1H2:
+							l1 = &(scontext->range.level[0]);
+							l2 = &(tcontext->range.level[1]);
+							goto mls_ops;
+						case CEXPR_H1L2:
+							l1 = &(scontext->range.level[1]);
+							l2 = &(tcontext->range.level[0]);
+							goto mls_ops;
+						case CEXPR_H1H2:
+							l1 = &(scontext->range.level[1]);
+							l2 = &(tcontext->range.level[1]);
+							goto mls_ops;
+						case CEXPR_L1H1:
+							l1 = &(scontext->range.level[0]);
+							l2 = &(scontext->range.level[1]);
+							goto mls_ops;
+						case CEXPR_L2H2:
+							l1 = &(tcontext->range.level[0]);
+							l2 = &(tcontext->range.level[1]);
+							goto mls_ops;
+							mls_ops:
+							switch (e->op) {
+								case CEXPR_EQ:
+									s[++sp] = mls_level_eq(l1, l2);
+									continue;
+								case CEXPR_NEQ:
+									s[++sp] = !mls_level_eq(l1, l2);
+									continue;
+								case CEXPR_DOM:
+									s[++sp] = mls_level_dom(l1, l2);
+									continue;
+								case CEXPR_DOMBY:
+									s[++sp] = mls_level_dom(l2, l1);
+									continue;
+								case CEXPR_INCOMP:
+									s[++sp] = mls_level_incomp(l2, l1);
+									continue;
+								default:
+									BUG();
+									return 0;
+							}
+							break;
+								default:
+									BUG();
+									return 0;
 			}
 
 			switch (e->op) {
-			case CEXPR_EQ:
-				s[++sp] = (val1 == val2);
-				break;
-			case CEXPR_NEQ:
-				s[++sp] = (val1 != val2);
-				break;
-			default:
-				BUG();
-				return 0;
+				case CEXPR_EQ:
+					s[++sp] = (val1 == val2);
+					break;
+				case CEXPR_NEQ:
+					s[++sp] = (val1 != val2);
+					break;
+				default:
+					BUG();
+					return 0;
 			}
 			break;
-		case CEXPR_NAMES:
-			if (sp == (CEXPR_MAXDEPTH-1))
-				return 0;
+				case CEXPR_NAMES:
+					if (sp == (CEXPR_MAXDEPTH-1))
+						return 0;
 			c = scontext;
 			if (e->attr & CEXPR_TARGET)
 				c = tcontext;
@@ -416,20 +416,20 @@ mls_ops:
 			}
 
 			switch (e->op) {
-			case CEXPR_EQ:
-				s[++sp] = ebitmap_get_bit(&e->names, val1 - 1);
-				break;
-			case CEXPR_NEQ:
-				s[++sp] = !ebitmap_get_bit(&e->names, val1 - 1);
-				break;
-			default:
-				BUG();
-				return 0;
+				case CEXPR_EQ:
+					s[++sp] = ebitmap_get_bit(&e->names, val1 - 1);
+					break;
+				case CEXPR_NEQ:
+					s[++sp] = !ebitmap_get_bit(&e->names, val1 - 1);
+					break;
+				default:
+					BUG();
+					return 0;
 			}
 			break;
-		default:
-			BUG();
-			return 0;
+				default:
+					BUG();
+					return 0;
 		}
 	}
 
@@ -454,11 +454,11 @@ static int dump_masked_av_helper(void *k, void *d, void *args)
 }
 
 void security_dump_masked_av(struct policydb *policydb,
-				    struct context *scontext,
-				    struct context *tcontext,
-				    u16 tclass,
-				    u32 permissions,
-				    const char *reason)
+							 struct context *scontext,
+							 struct context *tcontext,
+							 u16 tclass,
+							 u32 permissions,
+							 const char *reason)
 {
 	struct common_datum *common_dat;
 	struct class_datum *tclass_dat;
@@ -480,32 +480,32 @@ void security_dump_masked_av(struct policydb *policydb,
 
 	/* init permission_names */
 	if (common_dat &&
-	    hashtab_map(common_dat->permissions.table,
-			dump_masked_av_helper, permission_names) < 0)
+		hashtab_map(common_dat->permissions.table,
+					dump_masked_av_helper, permission_names) < 0)
 		goto out;
 
 	if (hashtab_map(tclass_dat->permissions.table,
-			dump_masked_av_helper, permission_names) < 0)
+		dump_masked_av_helper, permission_names) < 0)
 		goto out;
 
 	/* get scontext/tcontext in text form */
 	if (context_struct_to_string(policydb, scontext,
-				     &scontext_name, &length) < 0)
+		&scontext_name, &length) < 0)
 		goto out;
 
 	if (context_struct_to_string(policydb, tcontext,
-				     &tcontext_name, &length) < 0)
+		&tcontext_name, &length) < 0)
 		goto out;
 
 	/* audit a message */
 	ab = audit_log_start(audit_context(),
-			     GFP_ATOMIC, AUDIT_SELINUX_ERR);
+						 GFP_ATOMIC, AUDIT_SELINUX_ERR);
 	if (!ab)
 		goto out;
 
 	audit_log_format(ab, "op=security_compute_av reason=%s "
-			 "scontext=%s tcontext=%s tclass=%s perms=",
-			 reason, scontext_name, tcontext_name, tclass_name);
+	"scontext=%s tcontext=%s tclass=%s perms=",
+	reason, scontext_name, tcontext_name, tclass_name);
 
 	for (index = 0; index < 32; index++) {
 		u32 mask = (1 << index);
@@ -514,13 +514,13 @@ void security_dump_masked_av(struct policydb *policydb,
 			continue;
 
 		audit_log_format(ab, "%s%s",
-				 need_comma ? "," : "",
-				 permission_names[index]
-				 ? permission_names[index] : "????");
+						 need_comma ? "," : "",
+				   permission_names[index]
+				   ? permission_names[index] : "????");
 		need_comma = true;
 	}
 	audit_log_end(ab);
-out:
+	out:
 	/* release scontext/tcontext */
 	kfree(tcontext_name);
 	kfree(scontext_name);
@@ -533,10 +533,10 @@ out:
  * on boundary constraint.
  */
 static void type_attribute_bounds_av(struct policydb *policydb,
-				     struct context *scontext,
-				     struct context *tcontext,
-				     u16 tclass,
-				     struct av_decision *avd)
+									 struct context *scontext,
+									 struct context *tcontext,
+									 u16 tclass,
+									 struct av_decision *avd)
 {
 	struct context lo_scontext;
 	struct context lo_tcontext, *tcontextp = tcontext;
@@ -546,14 +546,14 @@ static void type_attribute_bounds_av(struct policydb *policydb,
 	u32 masked = 0;
 
 	source = flex_array_get_ptr(policydb->type_val_to_struct_array,
-				    scontext->type - 1);
+								scontext->type - 1);
 	BUG_ON(!source);
 
 	if (!source->bounds)
 		return;
 
 	target = flex_array_get_ptr(policydb->type_val_to_struct_array,
-				    tcontext->type - 1);
+								tcontext->type - 1);
 	BUG_ON(!target);
 
 	memset(&lo_avd, 0, sizeof(lo_avd));
@@ -568,22 +568,22 @@ static void type_attribute_bounds_av(struct policydb *policydb,
 	}
 
 	context_struct_compute_av(policydb, &lo_scontext,
-				  tcontextp,
-				  tclass,
-				  &lo_avd,
-				  NULL);
+							  tcontextp,
+						   tclass,
+						   &lo_avd,
+						   NULL);
 
 	masked = ~lo_avd.allowed & avd->allowed;
 
 	if (likely(!masked))
 		return;		/* no masked permission */
 
-	/* mask violated permissions */
-	avd->allowed &= ~masked;
+		/* mask violated permissions */
+		avd->allowed &= ~masked;
 
 	/* audit masked permissions */
 	security_dump_masked_av(policydb, scontext, tcontext,
-				tclass, masked, "bounds");
+							tclass, masked, "bounds");
 }
 
 /*
@@ -591,8 +591,8 @@ static void type_attribute_bounds_av(struct policydb *policydb,
  * only looking for ioctl based extended permssions
  */
 void services_compute_xperms_drivers(
-		struct extended_perms *xperms,
-		struct avtab_node *node)
+	struct extended_perms *xperms,
+	struct avtab_node *node)
 {
 	unsigned int i;
 
@@ -603,7 +603,7 @@ void services_compute_xperms_drivers(
 	} else if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLFUNCTION) {
 		/* if allowing permissions within a driver */
 		security_xperm_set(xperms->drivers.p,
-					node->datum.u.xperms->driver);
+						   node->datum.u.xperms->driver);
 	}
 
 	/* If no ioctl commands are allowed, ignore auditallow and auditdeny */
@@ -616,11 +616,11 @@ void services_compute_xperms_drivers(
  * structure pair for the permissions in a particular class.
  */
 void context_struct_compute_av(struct policydb *policydb,
-				      struct context *scontext,
-				      struct context *tcontext,
-				      u16 tclass,
-				      struct av_decision *avd,
-				      struct extended_perms *xperms)
+							   struct context *scontext,
+							   struct context *tcontext,
+							   u16 tclass,
+							   struct av_decision *avd,
+							   struct extended_perms *xperms)
 {
 	struct constraint_node *constraint;
 	struct role_allow *ra;
@@ -654,19 +654,19 @@ void context_struct_compute_av(struct policydb *policydb,
 	avkey.target_class = tclass;
 	avkey.specified = AVTAB_AV | AVTAB_XPERMS;
 	sattr = flex_array_get(policydb->type_attr_map_array,
-			       scontext->type - 1);
+						   scontext->type - 1);
 	BUG_ON(!sattr);
 	tattr = flex_array_get(policydb->type_attr_map_array,
-			       tcontext->type - 1);
+						   tcontext->type - 1);
 	BUG_ON(!tattr);
 	ebitmap_for_each_positive_bit(sattr, snode, i) {
 		ebitmap_for_each_positive_bit(tattr, tnode, j) {
 			avkey.source_type = i + 1;
 			avkey.target_type = j + 1;
 			for (node = avtab_search_node(&policydb->te_avtab,
-						      &avkey);
-			     node;
-			     node = avtab_search_node_next(node, avkey.specified)) {
+				&avkey);
+			node;
+			node = avtab_search_node_next(node, avkey.specified)) {
 				if (node->key.specified == AVTAB_ALLOWED)
 					avd->allowed |= node->datum.u.data;
 				else if (node->key.specified == AVTAB_AUDITALLOW)
@@ -679,7 +679,7 @@ void context_struct_compute_av(struct policydb *policydb,
 
 			/* Check conditional av table for additional permissions */
 			cond_compute_av(&policydb->te_cond_avtab, &avkey,
-					avd, xperms);
+							avd, xperms);
 
 		}
 	}
@@ -691,11 +691,11 @@ void context_struct_compute_av(struct policydb *policydb,
 	constraint = tclass_datum->constraints;
 	while (constraint) {
 		if ((constraint->permissions & (avd->allowed)) &&
-		    !constraint_expr_eval(policydb, scontext, tcontext, NULL,
-					  constraint->expr)) {
+			!constraint_expr_eval(policydb, scontext, tcontext, NULL,
+								  constraint->expr)) {
 			avd->allowed &= ~(constraint->permissions);
-		}
-		constraint = constraint->next;
+								  }
+								  constraint = constraint->next;
 	}
 
 	/*
@@ -704,31 +704,31 @@ void context_struct_compute_av(struct policydb *policydb,
 	 * pair.
 	 */
 	if (tclass == policydb->process_class &&
-	    (avd->allowed & policydb->process_trans_perms) &&
-	    scontext->role != tcontext->role) {
+		(avd->allowed & policydb->process_trans_perms) &&
+		scontext->role != tcontext->role) {
 		for (ra = policydb->role_allow; ra; ra = ra->next) {
 			if (scontext->role == ra->role &&
-			    tcontext->role == ra->new_role)
+				tcontext->role == ra->new_role)
 				break;
 		}
 		if (!ra)
 			avd->allowed &= ~policydb->process_trans_perms;
-	}
+		}
 
-	/*
-	 * If the given source and target types have boundary
-	 * constraint, lazy checks have to mask any violated
-	 * permission and notice it to userspace via audit.
-	 */
-	type_attribute_bounds_av(policydb, scontext, tcontext,
-				 tclass, avd);
+		/*
+		 * If the given source and target types have boundary
+		 * constraint, lazy checks have to mask any violated
+		 * permission and notice it to userspace via audit.
+		 */
+		type_attribute_bounds_av(policydb, scontext, tcontext,
+								 tclass, avd);
 }
 
 static int security_validtrans_handle_fail(struct selinux_state *state,
-					   struct context *ocontext,
-					   struct context *ncontext,
-					   struct context *tcontext,
-					   u16 tclass)
+										   struct context *ocontext,
+										   struct context *ncontext,
+										   struct context *tcontext,
+										   u16 tclass)
 {
 	struct policydb *p = &state->ss->policydb;
 	char *o = NULL, *n = NULL, *t = NULL;
@@ -741,10 +741,10 @@ static int security_validtrans_handle_fail(struct selinux_state *state,
 	if (context_struct_to_string(p, tcontext, &t, &tlen))
 		goto out;
 	audit_log(audit_context(), GFP_ATOMIC, AUDIT_SELINUX_ERR,
-		  "op=security_validate_transition seresult=denied"
-		  " oldcontext=%s newcontext=%s taskcontext=%s tclass=%s",
-		  o, n, t, sym_name(p, SYM_CLASSES, tclass-1));
-out:
+			  "op=security_validate_transition seresult=denied"
+			  " oldcontext=%s newcontext=%s taskcontext=%s tclass=%s",
+		   o, n, t, sym_name(p, SYM_CLASSES, tclass-1));
+	out:
 	kfree(o);
 	kfree(n);
 	kfree(t);
@@ -755,8 +755,8 @@ out:
 }
 
 static int security_compute_validatetrans(struct selinux_state *state,
-					  u32 oldsid, u32 newsid, u32 tasksid,
-					  u16 orig_tclass, bool user)
+										  u32 oldsid, u32 newsid, u32 tasksid,
+										  u16 orig_tclass, bool user)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -791,7 +791,7 @@ static int security_compute_validatetrans(struct selinux_state *state,
 	ocontext = sidtab_search(sidtab, oldsid);
 	if (!ocontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-			__func__, oldsid);
+			   __func__, oldsid);
 		rc = -EINVAL;
 		goto out;
 	}
@@ -799,7 +799,7 @@ static int security_compute_validatetrans(struct selinux_state *state,
 	ncontext = sidtab_search(sidtab, newsid);
 	if (!ncontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-			__func__, newsid);
+			   __func__, newsid);
 		rc = -EINVAL;
 		goto out;
 	}
@@ -807,7 +807,7 @@ static int security_compute_validatetrans(struct selinux_state *state,
 	tcontext = sidtab_search(sidtab, tasksid);
 	if (!tcontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-			__func__, tasksid);
+			   __func__, tasksid);
 		rc = -EINVAL;
 		goto out;
 	}
@@ -815,39 +815,39 @@ static int security_compute_validatetrans(struct selinux_state *state,
 	constraint = tclass_datum->validatetrans;
 	while (constraint) {
 		if (!constraint_expr_eval(policydb, ocontext, ncontext,
-					  tcontext, constraint->expr)) {
+			tcontext, constraint->expr)) {
 			if (user)
 				rc = -EPERM;
 			else
 				rc = security_validtrans_handle_fail(state,
-								     ocontext,
-								     ncontext,
-								     tcontext,
-								     tclass);
-			goto out;
-		}
-		constraint = constraint->next;
+													 ocontext,
+										 ncontext,
+										 tcontext,
+										 tclass);
+				goto out;
+			}
+			constraint = constraint->next;
 	}
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
 
 int security_validate_transition_user(struct selinux_state *state,
-				      u32 oldsid, u32 newsid, u32 tasksid,
-				      u16 tclass)
+									  u32 oldsid, u32 newsid, u32 tasksid,
+									  u16 tclass)
 {
 	return security_compute_validatetrans(state, oldsid, newsid, tasksid,
-					      tclass, true);
+										  tclass, true);
 }
 
 int security_validate_transition(struct selinux_state *state,
-				 u32 oldsid, u32 newsid, u32 tasksid,
-				 u16 orig_tclass)
+								 u32 oldsid, u32 newsid, u32 tasksid,
+								 u16 orig_tclass)
 {
 	return security_compute_validatetrans(state, oldsid, newsid, tasksid,
-					      orig_tclass, false);
+										  orig_tclass, false);
 }
 
 /*
@@ -860,7 +860,7 @@ int security_validate_transition(struct selinux_state *state,
  * @newsid : destinated security identifier
  */
 int security_bounded_transition(struct selinux_state *state,
-				u32 old_sid, u32 new_sid)
+								u32 old_sid, u32 new_sid)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -881,7 +881,7 @@ int security_bounded_transition(struct selinux_state *state,
 	old_context = sidtab_search(sidtab, old_sid);
 	if (!old_context) {
 		pr_err("SELinux: %s: unrecognized SID %u\n",
-		       __func__, old_sid);
+			   __func__, old_sid);
 		goto out;
 	}
 
@@ -889,7 +889,7 @@ int security_bounded_transition(struct selinux_state *state,
 	new_context = sidtab_search(sidtab, new_sid);
 	if (!new_context) {
 		pr_err("SELinux: %s: unrecognized SID %u\n",
-		       __func__, new_sid);
+			   __func__, new_sid);
 		goto out;
 	}
 
@@ -901,7 +901,7 @@ int security_bounded_transition(struct selinux_state *state,
 	index = new_context->type;
 	while (true) {
 		type = flex_array_get_ptr(policydb->type_val_to_struct_array,
-					  index - 1);
+								  index - 1);
 		BUG_ON(!type);
 
 		/* not bounded anymore */
@@ -923,20 +923,20 @@ int security_bounded_transition(struct selinux_state *state,
 		u32 length;
 
 		if (!context_struct_to_string(policydb, old_context,
-					      &old_name, &length) &&
-		    !context_struct_to_string(policydb, new_context,
-					      &new_name, &length)) {
+			&old_name, &length) &&
+			!context_struct_to_string(policydb, new_context,
+									  &new_name, &length)) {
 			audit_log(audit_context(),
-				  GFP_ATOMIC, AUDIT_SELINUX_ERR,
-				  "op=security_bounded_transition "
-				  "seresult=denied "
-				  "oldcontext=%s newcontext=%s",
-				  old_name, new_name);
-		}
-		kfree(new_name);
-		kfree(old_name);
+					  GFP_ATOMIC, AUDIT_SELINUX_ERR,
+			 "op=security_bounded_transition "
+			 "seresult=denied "
+			 "oldcontext=%s newcontext=%s",
+			 old_name, new_name);
+									  }
+									  kfree(new_name);
+									  kfree(old_name);
 	}
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 
 	return rc;
@@ -952,7 +952,7 @@ static void avd_init(struct selinux_state *state, struct av_decision *avd)
 }
 
 void services_compute_xperms_decision(struct extended_perms_decision *xpermd,
-					struct avtab_node *node)
+									  struct avtab_node *node)
 {
 	unsigned int i;
 
@@ -961,12 +961,12 @@ void services_compute_xperms_decision(struct extended_perms_decision *xpermd,
 			return;
 	} else if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLDRIVER) {
 		if (!security_xperm_test(node->datum.u.xperms->perms.p,
-					xpermd->driver))
+			xpermd->driver))
 			return;
 	} else {
 		pr_warn_once(
 			"SELinux: unknown extended permission (%u) will be ignored\n",
-			node->datum.u.xperms->specified);
+					 node->datum.u.xperms->specified);
 		return;
 	}
 
@@ -974,47 +974,47 @@ void services_compute_xperms_decision(struct extended_perms_decision *xpermd,
 		xpermd->used |= XPERMS_ALLOWED;
 		if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLDRIVER) {
 			memset(xpermd->allowed->p, 0xff,
-					sizeof(xpermd->allowed->p));
+				   sizeof(xpermd->allowed->p));
 		}
 		if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLFUNCTION) {
 			for (i = 0; i < ARRAY_SIZE(xpermd->allowed->p); i++)
 				xpermd->allowed->p[i] |=
-					node->datum.u.xperms->perms.p[i];
+				node->datum.u.xperms->perms.p[i];
 		}
 	} else if (node->key.specified == AVTAB_XPERMS_AUDITALLOW) {
 		xpermd->used |= XPERMS_AUDITALLOW;
 		if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLDRIVER) {
 			memset(xpermd->auditallow->p, 0xff,
-					sizeof(xpermd->auditallow->p));
+				   sizeof(xpermd->auditallow->p));
 		}
 		if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLFUNCTION) {
 			for (i = 0; i < ARRAY_SIZE(xpermd->auditallow->p); i++)
 				xpermd->auditallow->p[i] |=
-					node->datum.u.xperms->perms.p[i];
+				node->datum.u.xperms->perms.p[i];
 		}
 	} else if (node->key.specified == AVTAB_XPERMS_DONTAUDIT) {
 		xpermd->used |= XPERMS_DONTAUDIT;
 		if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLDRIVER) {
 			memset(xpermd->dontaudit->p, 0xff,
-					sizeof(xpermd->dontaudit->p));
+				   sizeof(xpermd->dontaudit->p));
 		}
 		if (node->datum.u.xperms->specified == AVTAB_XPERMS_IOCTLFUNCTION) {
 			for (i = 0; i < ARRAY_SIZE(xpermd->dontaudit->p); i++)
 				xpermd->dontaudit->p[i] |=
-					node->datum.u.xperms->perms.p[i];
+				node->datum.u.xperms->perms.p[i];
 		}
 	} else {
 		pr_warn_once("SELinux: unknown specified key (%u)\n",
-			     node->key.specified);
+					 node->key.specified);
 	}
 }
 
 void security_compute_xperms_decision(struct selinux_state *state,
-				      u32 ssid,
-				      u32 tsid,
-				      u16 orig_tclass,
-				      u8 driver,
-				      struct extended_perms_decision *xpermd)
+									  u32 ssid,
+									  u32 tsid,
+									  u16 orig_tclass,
+									  u8 driver,
+									  struct extended_perms_decision *xpermd)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -1042,14 +1042,14 @@ void security_compute_xperms_decision(struct selinux_state *state,
 	scontext = sidtab_search(sidtab, ssid);
 	if (!scontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, ssid);
+			   __func__, ssid);
 		goto out;
 	}
 
 	tcontext = sidtab_search(sidtab, tsid);
 	if (!tcontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, tsid);
+			   __func__, tsid);
 		goto out;
 	}
 
@@ -1069,29 +1069,29 @@ void security_compute_xperms_decision(struct selinux_state *state,
 	avkey.target_class = tclass;
 	avkey.specified = AVTAB_XPERMS;
 	sattr = flex_array_get(policydb->type_attr_map_array,
-				scontext->type - 1);
+						   scontext->type - 1);
 	BUG_ON(!sattr);
 	tattr = flex_array_get(policydb->type_attr_map_array,
-				tcontext->type - 1);
+						   tcontext->type - 1);
 	BUG_ON(!tattr);
 	ebitmap_for_each_positive_bit(sattr, snode, i) {
 		ebitmap_for_each_positive_bit(tattr, tnode, j) {
 			avkey.source_type = i + 1;
 			avkey.target_type = j + 1;
 			for (node = avtab_search_node(&policydb->te_avtab,
-						      &avkey);
-			     node;
-			     node = avtab_search_node_next(node, avkey.specified))
+				&avkey);
+			node;
+			node = avtab_search_node_next(node, avkey.specified))
 				services_compute_xperms_decision(xpermd, node);
 
-			cond_compute_xperms(&policydb->te_cond_avtab,
-						&avkey, xpermd);
+				cond_compute_xperms(&policydb->te_cond_avtab,
+									&avkey, xpermd);
 		}
 	}
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return;
-allow:
+	allow:
 	memset(xpermd->allowed->p, 0xff, sizeof(xpermd->allowed->p));
 	goto out;
 }
@@ -1108,11 +1108,11 @@ allow:
  * SID pair (@ssid, @tsid) for the permissions in @tclass.
  */
 void security_compute_av(struct selinux_state *state,
-			 u32 ssid,
-			 u32 tsid,
-			 u16 orig_tclass,
-			 struct av_decision *avd,
-			 struct extended_perms *xperms)
+						 u32 ssid,
+						 u32 tsid,
+						 u16 orig_tclass,
+						 struct av_decision *avd,
+						 struct extended_perms *xperms)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -1131,7 +1131,7 @@ void security_compute_av(struct selinux_state *state,
 	scontext = sidtab_search(sidtab, ssid);
 	if (!scontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, ssid);
+			   __func__, ssid);
 		goto out;
 	}
 
@@ -1142,7 +1142,7 @@ void security_compute_av(struct selinux_state *state,
 	tcontext = sidtab_search(sidtab, tsid);
 	if (!tcontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, tsid);
+			   __func__, tsid);
 		goto out;
 	}
 
@@ -1153,22 +1153,22 @@ void security_compute_av(struct selinux_state *state,
 		goto out;
 	}
 	context_struct_compute_av(policydb, scontext, tcontext, tclass, avd,
-				  xperms);
+							  xperms);
 	map_decision(&state->ss->map, orig_tclass, avd,
-		     policydb->allow_unknown);
-out:
+				 policydb->allow_unknown);
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return;
-allow:
+	allow:
 	avd->allowed = 0xffffffff;
 	goto out;
 }
 
 void security_compute_av_user(struct selinux_state *state,
-			      u32 ssid,
-			      u32 tsid,
-			      u16 tclass,
-			      struct av_decision *avd)
+							  u32 ssid,
+							  u32 tsid,
+							  u16 tclass,
+							  struct av_decision *avd)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -1185,7 +1185,7 @@ void security_compute_av_user(struct selinux_state *state,
 	scontext = sidtab_search(sidtab, ssid);
 	if (!scontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, ssid);
+			   __func__, ssid);
 		goto out;
 	}
 
@@ -1196,7 +1196,7 @@ void security_compute_av_user(struct selinux_state *state,
 	tcontext = sidtab_search(sidtab, tsid);
 	if (!tcontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, tsid);
+			   __func__, tsid);
 		goto out;
 	}
 
@@ -1207,11 +1207,11 @@ void security_compute_av_user(struct selinux_state *state,
 	}
 
 	context_struct_compute_av(policydb, scontext, tcontext, tclass, avd,
-				  NULL);
- out:
+							  NULL);
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return;
-allow:
+	allow:
 	avd->allowed = 0xffffffff;
 	goto out;
 }
@@ -1224,8 +1224,8 @@ allow:
  * the length of the string.
  */
 static int context_struct_to_string(struct policydb *p,
-				    struct context *context,
-				    char **scontext, u32 *scontext_len)
+									struct context *context,
+									char **scontext, u32 *scontext_len)
 {
 	char *scontextp;
 
@@ -1262,9 +1262,9 @@ static int context_struct_to_string(struct policydb *p,
 	 * Copy the user name, role name and type name into the context.
 	 */
 	scontextp += sprintf(scontextp, "%s:%s:%s",
-		sym_name(p, SYM_USERS, context->user - 1),
-		sym_name(p, SYM_ROLES, context->role - 1),
-		sym_name(p, SYM_TYPES, context->type - 1));
+						 sym_name(p, SYM_USERS, context->user - 1),
+						 sym_name(p, SYM_ROLES, context->role - 1),
+						 sym_name(p, SYM_TYPES, context->type - 1));
 
 	mls_sid_to_context(p, context, &scontextp);
 
@@ -1281,7 +1281,7 @@ int security_sidtab_hash_stats(struct selinux_state *state, char *page)
 
 	if (!selinux_initialized(state)) {
 		pr_err("SELinux: %s:  called before initial load_policy\n",
-		       __func__);
+			   __func__);
 		return -EINVAL;
 	}
 
@@ -1300,8 +1300,8 @@ const char *security_get_initial_sid_context(u32 sid)
 }
 
 static int security_sid_to_context_core(struct selinux_state *state,
-					u32 sid, char **scontext,
-					u32 *scontext_len, int force)
+										u32 sid, char **scontext,
+										u32 *scontext_len, int force)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -1320,7 +1320,7 @@ static int security_sid_to_context_core(struct selinux_state *state,
 			if (!scontext)
 				goto out;
 			scontextp = kmemdup(initial_sid_to_string[sid],
-					    *scontext_len, GFP_ATOMIC);
+								*scontext_len, GFP_ATOMIC);
 			if (!scontextp) {
 				rc = -ENOMEM;
 				goto out;
@@ -1329,7 +1329,7 @@ static int security_sid_to_context_core(struct selinux_state *state,
 			goto out;
 		}
 		pr_err("SELinux: %s:  called before initial "
-		       "load_policy on unknown SID %d\n", __func__, sid);
+		"load_policy on unknown SID %d\n", __func__, sid);
 		rc = -EINVAL;
 		goto out;
 	}
@@ -1342,15 +1342,15 @@ static int security_sid_to_context_core(struct selinux_state *state,
 		context = sidtab_search(sidtab, sid);
 	if (!context) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-			__func__, sid);
+			   __func__, sid);
 		rc = -EINVAL;
 		goto out_unlock;
 	}
 	rc = context_struct_to_string(policydb, context, scontext,
-				      scontext_len);
-out_unlock:
+								  scontext_len);
+	out_unlock:
 	read_unlock(&state->ss->policy_rwlock);
-out:
+	out:
 	return rc;
 
 }
@@ -1366,27 +1366,27 @@ out:
  * to point to this string and set @scontext_len to the length of the string.
  */
 int security_sid_to_context(struct selinux_state *state,
-			    u32 sid, char **scontext, u32 *scontext_len)
+							u32 sid, char **scontext, u32 *scontext_len)
 {
 	return security_sid_to_context_core(state, sid, scontext,
-					    scontext_len, 0);
+										scontext_len, 0);
 }
 
 int security_sid_to_context_force(struct selinux_state *state, u32 sid,
-				  char **scontext, u32 *scontext_len)
+								  char **scontext, u32 *scontext_len)
 {
 	return security_sid_to_context_core(state, sid, scontext,
-					    scontext_len, 1);
+										scontext_len, 1);
 }
 
 /*
  * Caveat:  Mutates scontext.
  */
 static int string_to_context_struct(struct policydb *pol,
-				    struct sidtab *sidtabp,
-				    char *scontext,
-				    struct context *ctx,
-				    u32 def_sid)
+									struct sidtab *sidtabp,
+									char *scontext,
+									struct context *ctx,
+									u32 def_sid)
 {
 	struct role_datum *role;
 	struct type_datum *typdatum;
@@ -1454,14 +1454,14 @@ static int string_to_context_struct(struct policydb *pol,
 	if (!policydb_context_isvalid(pol, ctx))
 		goto out;
 	rc = 0;
-out:
+	out:
 	if (rc)
 		context_destroy(ctx);
 	return rc;
 }
 
 int context_add_hash(struct policydb *policydb,
-		     struct context *context)
+					 struct context *context)
 {
 	int rc;
 	char *str;
@@ -1471,7 +1471,7 @@ int context_add_hash(struct policydb *policydb,
 		context->hash = context_compute_hash(context->str);
 	} else {
 		rc = context_struct_to_string(policydb, context,
-					      &str, &len);
+									  &str, &len);
 		if (rc)
 			return rc;
 		context->hash = context_compute_hash(str);
@@ -1481,7 +1481,7 @@ int context_add_hash(struct policydb *policydb,
 }
 
 static int context_struct_to_sid(struct selinux_state *state,
-				 struct context *context, u32 *sid)
+								 struct context *context, u32 *sid)
 {
 	int rc;
 	struct sidtab *sidtab = state->ss->sidtab;
@@ -1497,9 +1497,9 @@ static int context_struct_to_sid(struct selinux_state *state,
 }
 
 static int security_context_to_sid_core(struct selinux_state *state,
-					const char *scontext, u32 scontext_len,
-					u32 *sid, u32 def_sid, gfp_t gfp_flags,
-					int force)
+										const char *scontext, u32 scontext_len,
+										u32 *sid, u32 def_sid, gfp_t gfp_flags,
+										int force)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -1555,7 +1555,7 @@ static int security_context_to_sid_core(struct selinux_state *state,
 	policydb = &state->ss->policydb;
 	sidtab = state->ss->sidtab;
 	rc = string_to_context_struct(policydb, sidtab, scontext2,
-				      &context, def_sid);
+								  &context, def_sid);
 	if (rc == -EINVAL && force) {
 		context.str = str;
 		context.len = scontext_len + 1;
@@ -1568,9 +1568,9 @@ static int security_context_to_sid_core(struct selinux_state *state,
 		context.str = NULL;
 
 	context_destroy(&context);
-out_unlock:
+	out_unlock:
 	read_unlock(&state->ss->policy_rwlock);
-out:
+	out:
 	if (scontext2 != scontext2_onstack) {
 		kfree(scontext2);
 		kfree(str);
@@ -1591,18 +1591,18 @@ out:
  * memory is available, or 0 on success.
  */
 int security_context_to_sid(struct selinux_state *state,
-			    const char *scontext, u32 scontext_len, u32 *sid,
-			    gfp_t gfp)
+							const char *scontext, u32 scontext_len, u32 *sid,
+							gfp_t gfp)
 {
 	return security_context_to_sid_core(state, scontext, scontext_len,
-					    sid, SECSID_NULL, gfp, 0);
+										sid, SECSID_NULL, gfp, 0);
 }
 
 int security_context_str_to_sid(struct selinux_state *state,
-				const char *scontext, u32 *sid, gfp_t gfp)
+								const char *scontext, u32 *sid, gfp_t gfp)
 {
 	return security_context_to_sid(state, scontext, strlen(scontext),
-				       sid, gfp);
+								   sid, gfp);
 }
 
 /**
@@ -1624,19 +1624,19 @@ int security_context_str_to_sid(struct selinux_state *state,
  * memory is available, or 0 on success.
  */
 int security_context_to_sid_default(struct selinux_state *state,
-				    const char *scontext, u32 scontext_len,
-				    u32 *sid, u32 def_sid, gfp_t gfp_flags)
+									const char *scontext, u32 scontext_len,
+									u32 *sid, u32 def_sid, gfp_t gfp_flags)
 {
 	return security_context_to_sid_core(state, scontext, scontext_len,
-					    sid, def_sid, gfp_flags, 1);
+										sid, def_sid, gfp_flags, 1);
 }
 
 int security_context_to_sid_force(struct selinux_state *state,
-				  const char *scontext, u32 scontext_len,
-				  u32 *sid)
+								  const char *scontext, u32 scontext_len,
+								  u32 *sid)
 {
 	return security_context_to_sid_core(state, scontext, scontext_len,
-					    sid, SECSID_NULL, GFP_KERNEL, 1);
+										sid, SECSID_NULL, GFP_KERNEL, 1);
 }
 
 static int compute_sid_handle_invalid_context(
@@ -1657,12 +1657,12 @@ static int compute_sid_handle_invalid_context(
 	if (context_struct_to_string(policydb, newcontext, &n, &nlen))
 		goto out;
 	audit_log(audit_context(), GFP_ATOMIC, AUDIT_SELINUX_ERR,
-		  "op=security_compute_sid invalid_context=%s"
-		  " scontext=%s"
-		  " tcontext=%s"
-		  " tclass=%s",
-		  n, s, t, sym_name(policydb, SYM_CLASSES, tclass-1));
-out:
+			  "op=security_compute_sid invalid_context=%s"
+			  " scontext=%s"
+			  " tcontext=%s"
+			  " tclass=%s",
+		   n, s, t, sym_name(policydb, SYM_CLASSES, tclass-1));
+	out:
 	kfree(s);
 	kfree(t);
 	kfree(n);
@@ -1672,9 +1672,9 @@ out:
 }
 
 static void filename_compute_type(struct policydb *policydb,
-				  struct context *newcontext,
-				  u32 stype, u32 ttype, u16 tclass,
-				  const char *objname)
+								  struct context *newcontext,
+								  u32 stype, u32 ttype, u16 tclass,
+								  const char *objname)
 {
 	struct filename_trans ft;
 	struct filename_trans_datum *otype;
@@ -1698,13 +1698,13 @@ static void filename_compute_type(struct policydb *policydb,
 }
 
 static int security_compute_sid(struct selinux_state *state,
-				u32 ssid,
-				u32 tsid,
-				u16 orig_tclass,
-				u32 specified,
-				const char *objname,
-				u32 *out_sid,
-				bool kern)
+								u32 ssid,
+								u32 tsid,
+								u16 orig_tclass,
+								u32 specified,
+								const char *objname,
+								u32 *out_sid,
+								bool kern)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -1720,12 +1720,12 @@ static int security_compute_sid(struct selinux_state *state,
 
 	if (!selinux_initialized(state)) {
 		switch (orig_tclass) {
-		case SECCLASS_PROCESS: /* kernel value */
-			*out_sid = ssid;
-			break;
-		default:
-			*out_sid = tsid;
-			break;
+			case SECCLASS_PROCESS: /* kernel value */
+				*out_sid = ssid;
+				break;
+			default:
+				*out_sid = tsid;
+				break;
 		}
 		goto out;
 	}
@@ -1740,7 +1740,7 @@ static int security_compute_sid(struct selinux_state *state,
 	} else {
 		tclass = orig_tclass;
 		sock = security_is_socket_class(map_class(&state->ss->map,
-							  tclass));
+												  tclass));
 	}
 
 	policydb = &state->ss->policydb;
@@ -1749,14 +1749,14 @@ static int security_compute_sid(struct selinux_state *state,
 	scontext = sidtab_search(sidtab, ssid);
 	if (!scontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, ssid);
+			   __func__, ssid);
 		rc = -EINVAL;
 		goto out_unlock;
 	}
 	tcontext = sidtab_search(sidtab, tsid);
 	if (!tcontext) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, tsid);
+			   __func__, tsid);
 		rc = -EINVAL;
 		goto out_unlock;
 	}
@@ -1766,20 +1766,20 @@ static int security_compute_sid(struct selinux_state *state,
 
 	/* Set the user identity. */
 	switch (specified) {
-	case AVTAB_TRANSITION:
-	case AVTAB_CHANGE:
-		if (cladatum && cladatum->default_user == DEFAULT_TARGET) {
+		case AVTAB_TRANSITION:
+		case AVTAB_CHANGE:
+			if (cladatum && cladatum->default_user == DEFAULT_TARGET) {
+				newcontext.user = tcontext->user;
+			} else {
+				/* notice this gets both DEFAULT_SOURCE and unset */
+				/* Use the process user identity. */
+				newcontext.user = scontext->user;
+			}
+			break;
+		case AVTAB_MEMBER:
+			/* Use the related object owner. */
 			newcontext.user = tcontext->user;
-		} else {
-			/* notice this gets both DEFAULT_SOURCE and unset */
-			/* Use the process user identity. */
-			newcontext.user = scontext->user;
-		}
-		break;
-	case AVTAB_MEMBER:
-		/* Use the related object owner. */
-		newcontext.user = tcontext->user;
-		break;
+			break;
 	}
 
 	/* Set the role to default values. */
@@ -1835,45 +1835,45 @@ static int security_compute_sid(struct selinux_state *state,
 	/* if we have a objname this is a file trans check so check those rules */
 	if (objname)
 		filename_compute_type(policydb, &newcontext, scontext->type,
-				      tcontext->type, tclass, objname);
+							  tcontext->type, tclass, objname);
 
-	/* Check for class-specific changes. */
-	if (specified & AVTAB_TRANSITION) {
-		/* Look for a role transition rule. */
-		for (roletr = policydb->role_tr; roletr;
-		     roletr = roletr->next) {
-			if ((roletr->role == scontext->role) &&
-			    (roletr->type == tcontext->type) &&
-			    (roletr->tclass == tclass)) {
-				/* Use the role transition rule. */
-				newcontext.role = roletr->new_role;
+		/* Check for class-specific changes. */
+		if (specified & AVTAB_TRANSITION) {
+			/* Look for a role transition rule. */
+			for (roletr = policydb->role_tr; roletr;
+				 roletr = roletr->next) {
+				if ((roletr->role == scontext->role) &&
+					(roletr->type == tcontext->type) &&
+					(roletr->tclass == tclass)) {
+					/* Use the role transition rule. */
+					newcontext.role = roletr->new_role;
 				break;
-			}
+					}
+				 }
 		}
-	}
 
-	/* Set the MLS attributes.
-	   This is done last because it may allocate memory. */
-	rc = mls_compute_sid(policydb, scontext, tcontext, tclass, specified,
-			     &newcontext, sock);
-	if (rc)
-		goto out_unlock;
+		/* Set the MLS attributes.
+		 *	   This is done last because it may allocate memory. */
+		rc = mls_compute_sid(policydb, scontext, tcontext, tclass, specified,
+							 &newcontext, sock);
+		if (rc)
+			goto out_unlock;
 
 	/* Check the validity of the context. */
 	if (!policydb_context_isvalid(policydb, &newcontext)) {
 		rc = compute_sid_handle_invalid_context(state, scontext,
-							tcontext,
-							tclass,
-							&newcontext);
+												tcontext,
+										  tclass,
+										  &newcontext);
 		if (rc)
 			goto out_unlock;
 	}
 	/* Obtain the sid for the context. */
 	rc = context_struct_to_sid(state, &newcontext, out_sid);
-out_unlock:
+	out_unlock:
 	read_unlock(&state->ss->policy_rwlock);
 	context_destroy(&newcontext);
-out:
+	out:
 	return rc;
 }
 
@@ -1891,21 +1891,21 @@ out:
  * computed successfully.
  */
 int security_transition_sid(struct selinux_state *state,
-			    u32 ssid, u32 tsid, u16 tclass,
-			    const struct qstr *qstr, u32 *out_sid)
+							u32 ssid, u32 tsid, u16 tclass,
+							const struct qstr *qstr, u32 *out_sid)
 {
 	return security_compute_sid(state, ssid, tsid, tclass,
-				    AVTAB_TRANSITION,
-				    qstr ? qstr->name : NULL, out_sid, true);
+								AVTAB_TRANSITION,
+							 qstr ? qstr->name : NULL, out_sid, true);
 }
 
 int security_transition_sid_user(struct selinux_state *state,
-				 u32 ssid, u32 tsid, u16 tclass,
-				 const char *objname, u32 *out_sid)
+								 u32 ssid, u32 tsid, u16 tclass,
+								 const char *objname, u32 *out_sid)
 {
 	return security_compute_sid(state, ssid, tsid, tclass,
-				    AVTAB_TRANSITION,
-				    objname, out_sid, false);
+								AVTAB_TRANSITION,
+							 objname, out_sid, false);
 }
 
 /**
@@ -1922,14 +1922,14 @@ int security_transition_sid_user(struct selinux_state *state,
  * computed successfully.
  */
 int security_member_sid(struct selinux_state *state,
-			u32 ssid,
-			u32 tsid,
-			u16 tclass,
-			u32 *out_sid)
+						u32 ssid,
+						u32 tsid,
+						u16 tclass,
+						u32 *out_sid)
 {
 	return security_compute_sid(state, ssid, tsid, tclass,
-				    AVTAB_MEMBER, NULL,
-				    out_sid, false);
+								AVTAB_MEMBER, NULL,
+							 out_sid, false);
 }
 
 /**
@@ -1946,14 +1946,14 @@ int security_member_sid(struct selinux_state *state,
  * computed successfully.
  */
 int security_change_sid(struct selinux_state *state,
-			u32 ssid,
-			u32 tsid,
-			u16 tclass,
-			u32 *out_sid)
+						u32 ssid,
+						u32 tsid,
+						u16 tclass,
+						u32 *out_sid)
 {
 	return security_compute_sid(state,
-				    ssid, tsid, tclass, AVTAB_CHANGE, NULL,
-				    out_sid, false);
+								ssid, tsid, tclass, AVTAB_CHANGE, NULL,
+							 out_sid, false);
 }
 
 static inline int convert_context_handle_invalid_context(
@@ -1969,7 +1969,7 @@ static inline int convert_context_handle_invalid_context(
 
 	if (!context_struct_to_string(policydb, context, &s, &len)) {
 		pr_warn("SELinux:  Context %s would be invalid if enforcing\n",
-			s);
+				s);
 		kfree(s);
 	}
 	return 0;
@@ -1990,7 +1990,7 @@ struct convert_context_args {
  * under the new policy.
  */
 static int convert_context(struct context *oldc, struct context *newc, void *p,
-			   gfp_t gfp_flags)
+						   gfp_t gfp_flags)
 {
 	struct convert_context_args *args;
 	struct ocontext *oc;
@@ -2009,7 +2009,7 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 			return -ENOMEM;
 
 		rc = string_to_context_struct(args->newp, NULL, s,
-					      newc, SECSID_NULL);
+									  newc, SECSID_NULL);
 		if (rc == -EINVAL) {
 			/*
 			 * Retain string representation for later mapping.
@@ -2029,11 +2029,11 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 		if (rc) {
 			/* Other error condition, e.g. ENOMEM. */
 			pr_err("SELinux:   Unable to map context %s, rc = %d.\n",
-			       oldc->str, -rc);
+				   oldc->str, -rc);
 			return rc;
 		}
 		pr_info("SELinux:  Context %s became valid (mapped).\n",
-			oldc->str);
+				oldc->str);
 		return 0;
 	}
 
@@ -2042,8 +2042,8 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 	/* Convert the user. */
 	rc = -EINVAL;
 	usrdatum = hashtab_search(args->newp->p_users.table,
-				  sym_name(args->oldp,
-					   SYM_USERS, oldc->user - 1));
+							  sym_name(args->oldp,
+									   SYM_USERS, oldc->user - 1));
 	if (!usrdatum)
 		goto bad;
 	newc->user = usrdatum->value;
@@ -2051,7 +2051,7 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 	/* Convert the role. */
 	rc = -EINVAL;
 	role = hashtab_search(args->newp->p_roles.table,
-			      sym_name(args->oldp, SYM_ROLES, oldc->role - 1));
+						  sym_name(args->oldp, SYM_ROLES, oldc->role - 1));
 	if (!role)
 		goto bad;
 	newc->role = role->value;
@@ -2059,8 +2059,8 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 	/* Convert the type. */
 	rc = -EINVAL;
 	typdatum = hashtab_search(args->newp->p_types.table,
-				  sym_name(args->oldp,
-					   SYM_TYPES, oldc->type - 1));
+							  sym_name(args->oldp,
+									   SYM_TYPES, oldc->type - 1));
 	if (!typdatum)
 		goto bad;
 	newc->type = typdatum->value;
@@ -2084,7 +2084,7 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 		rc = -EINVAL;
 		if (!oc) {
 			pr_err("SELinux:  unable to look up"
-				" the initial SIDs list\n");
+			" the initial SIDs list\n");
 			goto bad;
 		}
 		rc = mls_range_set(newc, &oc->context[0].range);
@@ -2104,7 +2104,7 @@ static int convert_context(struct context *oldc, struct context *newc, void *p,
 		goto bad;
 
 	return 0;
-bad:
+	bad:
 	/* Map old representation to string and save it. */
 	rc = context_struct_to_string(args->oldp, oldc, &s, &len);
 	if (rc)
@@ -2114,7 +2114,7 @@ bad:
 	newc->len = len;
 	newc->hash = context_compute_hash(s);
 	pr_info("SELinux:  Context %s became invalid (unmapped).\n",
-		newc->str);
+			newc->str);
 	return 0;
 }
 
@@ -2129,22 +2129,22 @@ static void security_load_policycaps(struct selinux_state *state)
 
 	for (i = 0; i < ARRAY_SIZE(selinux_policycap_names); i++)
 		pr_info("SELinux:  policy capability %s=%d\n",
-			selinux_policycap_names[i],
-			ebitmap_get_bit(&p->policycaps, i));
+				selinux_policycap_names[i],
+		  ebitmap_get_bit(&p->policycaps, i));
 
-	ebitmap_for_each_positive_bit(&p->policycaps, node, i) {
-		if (i >= ARRAY_SIZE(selinux_policycap_names))
-			pr_info("SELinux:  unknown policy capability %u\n",
-				i);
-	}
+		ebitmap_for_each_positive_bit(&p->policycaps, node, i) {
+			if (i >= ARRAY_SIZE(selinux_policycap_names))
+				pr_info("SELinux:  unknown policy capability %u\n",
+						i);
+		}
 
-	state->android_netlink_route = p->android_netlink_route;
-	state->android_netlink_getneigh = p->android_netlink_getneigh;
-	selinux_nlmsg_init();
+		state->android_netlink_route = p->android_netlink_route;
+		state->android_netlink_getneigh = p->android_netlink_getneigh;
+		selinux_nlmsg_init();
 }
 
 static int security_preserve_bools(struct selinux_state *state,
-				   struct policydb *newpolicydb);
+								   struct policydb *newpolicydb);
 
 /**
  * security_load_policy - Load a security policy configuration.
@@ -2193,7 +2193,7 @@ int security_load_policy(struct selinux_state *state, void *data, size_t len)
 
 		policydb->len = len;
 		rc = selinux_set_mapping(policydb, secclass_map,
-					 &state->ss->map);
+								 &state->ss->map);
 		if (rc) {
 			kfree(newsidtab);
 			policydb_destroy(policydb);
@@ -2268,8 +2268,8 @@ int security_load_policy(struct selinux_state *state, void *data, size_t len)
 	rc = sidtab_convert(oldsidtab, &convert_params);
 	if (rc) {
 		pr_err("SELinux:  unable to convert the internal"
-			" representation of contexts in the new SID"
-			" table\n");
+		" representation of contexts in the new SID"
+		" table\n");
 		goto err;
 	}
 
@@ -2302,13 +2302,13 @@ int security_load_policy(struct selinux_state *state, void *data, size_t len)
 	rc = 0;
 	goto out;
 
-err:
+	err:
 	kfree(newmap.mapping);
 	sidtab_destroy(newsidtab);
 	kfree(newsidtab);
 	policydb_destroy(newpolicydb);
 
-out:
+	out:
 	kfree(oldpolicydb);
 	return rc;
 }
@@ -2332,7 +2332,7 @@ size_t security_policydb_len(struct selinux_state *state)
  * @out_sid: security identifier
  */
 int security_port_sid(struct selinux_state *state,
-		      u8 protocol, u16 port, u32 *out_sid)
+					  u8 protocol, u16 port, u32 *out_sid)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -2347,8 +2347,8 @@ int security_port_sid(struct selinux_state *state,
 	c = policydb->ocontexts[OCON_PORT];
 	while (c) {
 		if (c->u.port.protocol == protocol &&
-		    c->u.port.low_port <= port &&
-		    c->u.port.high_port >= port)
+			c->u.port.low_port <= port &&
+			c->u.port.high_port >= port)
 			break;
 		c = c->next;
 	}
@@ -2356,7 +2356,7 @@ int security_port_sid(struct selinux_state *state,
 	if (c) {
 		if (!c->sid[0]) {
 			rc = context_struct_to_sid(state, &c->context[0],
-						   &c->sid[0]);
+									   &c->sid[0]);
 			if (rc)
 				goto out;
 		}
@@ -2365,7 +2365,7 @@ int security_port_sid(struct selinux_state *state,
 		*out_sid = SECINITSID_PORT;
 	}
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -2377,7 +2377,7 @@ out:
  * @out_sid: security identifier
  */
 int security_ib_pkey_sid(struct selinux_state *state,
-			 u64 subnet_prefix, u16 pkey_num, u32 *out_sid)
+						 u64 subnet_prefix, u16 pkey_num, u32 *out_sid)
 {
 	struct policydb *policydb;
 	struct ocontext *c;
@@ -2390,8 +2390,8 @@ int security_ib_pkey_sid(struct selinux_state *state,
 	c = policydb->ocontexts[OCON_IBPKEY];
 	while (c) {
 		if (c->u.ibpkey.low_pkey <= pkey_num &&
-		    c->u.ibpkey.high_pkey >= pkey_num &&
-		    c->u.ibpkey.subnet_prefix == subnet_prefix)
+			c->u.ibpkey.high_pkey >= pkey_num &&
+			c->u.ibpkey.subnet_prefix == subnet_prefix)
 			break;
 
 		c = c->next;
@@ -2400,8 +2400,8 @@ int security_ib_pkey_sid(struct selinux_state *state,
 	if (c) {
 		if (!c->sid[0]) {
 			rc = context_struct_to_sid(state,
-						   &c->context[0],
-						   &c->sid[0]);
+									   &c->context[0],
+							  &c->sid[0]);
 			if (rc)
 				goto out;
 		}
@@ -2409,7 +2409,7 @@ int security_ib_pkey_sid(struct selinux_state *state,
 	} else
 		*out_sid = SECINITSID_UNLABELED;
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -2421,7 +2421,7 @@ out:
  * @out_sid: security identifier
  */
 int security_ib_endport_sid(struct selinux_state *state,
-			    const char *dev_name, u8 port_num, u32 *out_sid)
+							const char *dev_name, u8 port_num, u32 *out_sid)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -2436,9 +2436,9 @@ int security_ib_endport_sid(struct selinux_state *state,
 	c = policydb->ocontexts[OCON_IBENDPORT];
 	while (c) {
 		if (c->u.ibendport.port == port_num &&
-		    !strncmp(c->u.ibendport.dev_name,
-			     dev_name,
-			     IB_DEVICE_NAME_MAX))
+			!strncmp(c->u.ibendport.dev_name,
+					 dev_name,
+			IB_DEVICE_NAME_MAX))
 			break;
 
 		c = c->next;
@@ -2447,7 +2447,7 @@ int security_ib_endport_sid(struct selinux_state *state,
 	if (c) {
 		if (!c->sid[0]) {
 			rc = context_struct_to_sid(state, &c->context[0],
-						   &c->sid[0]);
+									   &c->sid[0]);
 			if (rc)
 				goto out;
 		}
@@ -2455,7 +2455,7 @@ int security_ib_endport_sid(struct selinux_state *state,
 	} else
 		*out_sid = SECINITSID_UNLABELED;
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -2466,7 +2466,7 @@ out:
  * @if_sid: interface SID
  */
 int security_netif_sid(struct selinux_state *state,
-		       char *name, u32 *if_sid)
+					   char *name, u32 *if_sid)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -2488,11 +2488,11 @@ int security_netif_sid(struct selinux_state *state,
 	if (c) {
 		if (!c->sid[0] || !c->sid[1]) {
 			rc = context_struct_to_sid(state, &c->context[0],
-						   &c->sid[0]);
+									   &c->sid[0]);
 			if (rc)
 				goto out;
 			rc = context_struct_to_sid(state, &c->context[1],
-						   &c->sid[1]);
+									   &c->sid[1]);
 			if (rc)
 				goto out;
 		}
@@ -2500,7 +2500,7 @@ int security_netif_sid(struct selinux_state *state,
 	} else
 		*if_sid = SECINITSID_NETIF;
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -2515,7 +2515,7 @@ static int match_ipv6_addrmask(u32 *input, u32 *addr, u32 *mask)
 			break;
 		}
 
-	return !fail;
+		return !fail;
 }
 
 /**
@@ -2526,10 +2526,10 @@ static int match_ipv6_addrmask(u32 *input, u32 *addr, u32 *mask)
  * @out_sid: security identifier
  */
 int security_node_sid(struct selinux_state *state,
-		      u16 domain,
-		      void *addrp,
-		      u32 addrlen,
-		      u32 *out_sid)
+					  u16 domain,
+					  void *addrp,
+					  u32 addrlen,
+					  u32 *out_sid)
 {
 	struct policydb *policydb;
 	int rc;
@@ -2540,48 +2540,48 @@ int security_node_sid(struct selinux_state *state,
 	policydb = &state->ss->policydb;
 
 	switch (domain) {
-	case AF_INET: {
-		u32 addr;
+		case AF_INET: {
+			u32 addr;
 
-		rc = -EINVAL;
-		if (addrlen != sizeof(u32))
-			goto out;
+			rc = -EINVAL;
+			if (addrlen != sizeof(u32))
+				goto out;
 
-		addr = *((u32 *)addrp);
+			addr = *((u32 *)addrp);
 
-		c = policydb->ocontexts[OCON_NODE];
-		while (c) {
-			if (c->u.node.addr == (addr & c->u.node.mask))
-				break;
-			c = c->next;
+			c = policydb->ocontexts[OCON_NODE];
+			while (c) {
+				if (c->u.node.addr == (addr & c->u.node.mask))
+					break;
+				c = c->next;
+			}
+			break;
 		}
-		break;
-	}
 
-	case AF_INET6:
-		rc = -EINVAL;
-		if (addrlen != sizeof(u64) * 2)
-			goto out;
+		case AF_INET6:
+			rc = -EINVAL;
+			if (addrlen != sizeof(u64) * 2)
+				goto out;
 		c = policydb->ocontexts[OCON_NODE6];
 		while (c) {
 			if (match_ipv6_addrmask(addrp, c->u.node6.addr,
-						c->u.node6.mask))
+				c->u.node6.mask))
 				break;
 			c = c->next;
 		}
 		break;
 
-	default:
-		rc = 0;
-		*out_sid = SECINITSID_NODE;
-		goto out;
+		default:
+			rc = 0;
+			*out_sid = SECINITSID_NODE;
+			goto out;
 	}
 
 	if (c) {
 		if (!c->sid[0]) {
 			rc = context_struct_to_sid(state,
-						   &c->context[0],
-						   &c->sid[0]);
+									   &c->context[0],
+							  &c->sid[0]);
 			if (rc)
 				goto out;
 		}
@@ -2591,7 +2591,7 @@ int security_node_sid(struct selinux_state *state,
 	}
 
 	rc = 0;
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -2613,10 +2613,10 @@ out:
  */
 
 int security_get_user_sids(struct selinux_state *state,
-			   u32 fromsid,
-			   char *username,
-			   u32 **sids,
-			   u32 *nel)
+						   u32 fromsid,
+						   char *username,
+						   u32 **sids,
+						   u32 *nel)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -2670,7 +2670,7 @@ int security_get_user_sids(struct selinux_state *state,
 			usercon.hash = 0;
 
 			if (mls_setup_user_range(policydb, fromcon, user,
-						 &usercon))
+				&usercon))
 				continue;
 
 			rc = context_struct_to_sid(state, &usercon, &sid);
@@ -2692,7 +2692,7 @@ int security_get_user_sids(struct selinux_state *state,
 		}
 	}
 	rc = 0;
-out_unlock:
+	out_unlock:
 	read_unlock(&state->ss->policy_rwlock);
 	if (rc || !mynel) {
 		kfree(mysids);
@@ -2708,10 +2708,10 @@ out_unlock:
 	for (i = 0, j = 0; i < mynel; i++) {
 		struct av_decision dummy_avd;
 		rc = avc_has_perm_noaudit(state,
-					  fromsid, mysids[i],
-					  SECCLASS_PROCESS, /* kernel value */
-					  PROCESS__TRANSITION, AVC_STRICT,
-					  &dummy_avd);
+								  fromsid, mysids[i],
+							SECCLASS_PROCESS, /* kernel value */
+							PROCESS__TRANSITION, AVC_STRICT,
+							&dummy_avd);
 		if (!rc)
 			mysids2[j++] = mysids[i];
 		cond_resched();
@@ -2720,7 +2720,7 @@ out_unlock:
 	kfree(mysids);
 	*sids = mysids2;
 	*nel = j;
-out:
+	out:
 	return rc;
 }
 
@@ -2738,10 +2738,10 @@ out:
  * The caller must acquire the policy_rwlock before calling this function.
  */
 static inline int __security_genfs_sid(struct selinux_state *state,
-				       const char *fstype,
-				       char *path,
-				       u16 orig_sclass,
-				       u32 *sid)
+									   const char *fstype,
+									   char *path,
+									   u16 orig_sclass,
+									   u32 *sid)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	int len;
@@ -2769,7 +2769,7 @@ static inline int __security_genfs_sid(struct selinux_state *state,
 	for (c = genfs->head; c; c = c->next) {
 		len = strlen(c->u.name);
 		if ((!c->v.sclass || sclass == c->v.sclass) &&
-		    (strncmp(c->u.name, path, len) == 0))
+			(strncmp(c->u.name, path, len) == 0))
 			break;
 	}
 
@@ -2785,7 +2785,7 @@ static inline int __security_genfs_sid(struct selinux_state *state,
 
 	*sid = c->sid[0];
 	rc = 0;
-out:
+	out:
 	return rc;
 }
 
@@ -2800,10 +2800,10 @@ out:
  * it afterward.
  */
 int security_genfs_sid(struct selinux_state *state,
-		       const char *fstype,
-		       char *path,
-		       u16 orig_sclass,
-		       u32 *sid)
+					   const char *fstype,
+					   char *path,
+					   u16 orig_sclass,
+					   u32 *sid)
 {
 	int retval;
 
@@ -2842,14 +2842,14 @@ int security_fs_use(struct selinux_state *state, struct super_block *sb)
 		sbsec->behavior = c->v.behavior;
 		if (!c->sid[0]) {
 			rc = context_struct_to_sid(state, &c->context[0],
-						   &c->sid[0]);
+									   &c->sid[0]);
 			if (rc)
 				goto out;
 		}
 		sbsec->sid = c->sid[0];
 	} else {
 		rc = __security_genfs_sid(state, fstype, "/", SECCLASS_DIR,
-					  &sbsec->sid);
+								  &sbsec->sid);
 		if (rc) {
 			sbsec->behavior = SECURITY_FS_USE_NONE;
 			rc = 0;
@@ -2858,13 +2858,13 @@ int security_fs_use(struct selinux_state *state, struct super_block *sb)
 		}
 	}
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
 
 int security_get_bools(struct selinux_state *state,
-		       int *len, char ***names, int **values)
+					   int *len, char ***names, int **values)
 {
 	struct policydb *policydb;
 	int i, rc;
@@ -2903,15 +2903,15 @@ int security_get_bools(struct selinux_state *state,
 
 		rc = -ENOMEM;
 		(*names)[i] = kstrdup(sym_name(policydb, SYM_BOOLS, i),
-				      GFP_ATOMIC);
+							  GFP_ATOMIC);
 		if (!(*names)[i])
 			goto err;
 	}
 	rc = 0;
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
-err:
+	err:
 	if (*names) {
 		for (i = 0; i < *len; i++)
 			kfree((*names)[i]);
@@ -2944,13 +2944,13 @@ int security_set_bools(struct selinux_state *state, int len, int *values)
 	for (i = 0; i < len; i++) {
 		if (!!values[i] != policydb->bool_val_to_struct[i]->state) {
 			audit_log(audit_context(), GFP_ATOMIC,
-				AUDIT_MAC_CONFIG_CHANGE,
-				"bool=%s val=%d old_val=%d auid=%u ses=%u",
-				sym_name(policydb, SYM_BOOLS, i),
-				!!values[i],
-				policydb->bool_val_to_struct[i]->state,
-				from_kuid(&init_user_ns, audit_get_loginuid(current)),
-				audit_get_sessionid(current));
+					  AUDIT_MAC_CONFIG_CHANGE,
+			 "bool=%s val=%d old_val=%d auid=%u ses=%u",
+			 sym_name(policydb, SYM_BOOLS, i),
+					  !!values[i],
+			 policydb->bool_val_to_struct[i]->state,
+			 from_kuid(&init_user_ns, audit_get_loginuid(current)),
+					  audit_get_sessionid(current));
 		}
 		if (values[i])
 			policydb->bool_val_to_struct[i]->state = 1;
@@ -2966,7 +2966,7 @@ int security_set_bools(struct selinux_state *state, int len, int *values)
 
 	seqno = ++state->ss->latest_granting;
 	rc = 0;
-out:
+	out:
 	write_unlock_irq(&state->ss->policy_rwlock);
 	if (!rc) {
 		avc_ss_reset(state->avc, seqno);
@@ -2978,7 +2978,7 @@ out:
 }
 
 int security_get_bool_value(struct selinux_state *state,
-			    int index)
+							int index)
 {
 	struct policydb *policydb;
 	int rc;
@@ -2994,13 +2994,13 @@ int security_get_bool_value(struct selinux_state *state,
 		goto out;
 
 	rc = policydb->bool_val_to_struct[index]->state;
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
 
 static int security_preserve_bools(struct selinux_state *state,
-				   struct policydb *policydb)
+								   struct policydb *policydb)
 {
 	int rc, nbools = 0, *bvalues = NULL, i;
 	char **bnames = NULL;
@@ -3021,7 +3021,7 @@ static int security_preserve_bools(struct selinux_state *state,
 			goto out;
 	}
 
-out:
+	out:
 	if (bnames) {
 		for (i = 0; i < nbools; i++)
 			kfree(bnames[i]);
@@ -3036,7 +3036,7 @@ out:
  * sid and the mls portion of mls_sid.
  */
 int security_sid_mls_copy(struct selinux_state *state,
-			  u32 sid, u32 mls_sid, u32 *new_sid)
+						  u32 sid, u32 mls_sid, u32 *new_sid)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	struct sidtab *sidtab = state->ss->sidtab;
@@ -3061,7 +3061,7 @@ int security_sid_mls_copy(struct selinux_state *state,
 	context1 = sidtab_search(sidtab, sid);
 	if (!context1) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-			__func__, sid);
+			   __func__, sid);
 		goto out_unlock;
 	}
 
@@ -3069,7 +3069,7 @@ int security_sid_mls_copy(struct selinux_state *state,
 	context2 = sidtab_search(sidtab, mls_sid);
 	if (!context2) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-			__func__, mls_sid);
+			   __func__, mls_sid);
 		goto out_unlock;
 	}
 
@@ -3085,21 +3085,21 @@ int security_sid_mls_copy(struct selinux_state *state,
 		rc = convert_context_handle_invalid_context(state, &newcon);
 		if (rc) {
 			if (!context_struct_to_string(policydb, &newcon, &s,
-						      &len)) {
+				&len)) {
 				audit_log(audit_context(),
-					  GFP_ATOMIC, AUDIT_SELINUX_ERR,
-					  "op=security_sid_mls_copy "
-					  "invalid_context=%s", s);
-				kfree(s);
-			}
-			goto out_unlock;
+						  GFP_ATOMIC, AUDIT_SELINUX_ERR,
+			  "op=security_sid_mls_copy "
+			  "invalid_context=%s", s);
+			kfree(s);
+				}
+				goto out_unlock;
 		}
 	}
 	rc = context_struct_to_sid(state, &newcon, new_sid);
-out_unlock:
+	out_unlock:
 	read_unlock(&state->ss->policy_rwlock);
 	context_destroy(&newcon);
-out:
+	out:
 	return rc;
 }
 
@@ -3124,9 +3124,9 @@ out:
  *
  */
 int security_net_peersid_resolve(struct selinux_state *state,
-				 u32 nlbl_sid, u32 nlbl_type,
-				 u32 xfrm_sid,
-				 u32 *peer_sid)
+								 u32 nlbl_sid, u32 nlbl_type,
+								 u32 xfrm_sid,
+								 u32 *peer_sid)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	struct sidtab *sidtab = state->ss->sidtab;
@@ -3165,14 +3165,14 @@ int security_net_peersid_resolve(struct selinux_state *state,
 	nlbl_ctx = sidtab_search(sidtab, nlbl_sid);
 	if (!nlbl_ctx) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, nlbl_sid);
+			   __func__, nlbl_sid);
 		goto out;
 	}
 	rc = -EINVAL;
 	xfrm_ctx = sidtab_search(sidtab, xfrm_sid);
 	if (!xfrm_ctx) {
 		pr_err("SELinux: %s:  unrecognized SID %d\n",
-		       __func__, xfrm_sid);
+			   __func__, xfrm_sid);
 		goto out;
 	}
 	rc = (mls_context_cmp(nlbl_ctx, xfrm_ctx) ? 0 : -EACCES);
@@ -3185,7 +3185,7 @@ int security_net_peersid_resolve(struct selinux_state *state,
 	 * then pass along the XFRM SID as it is the most
 	 * expressive */
 	*peer_sid = xfrm_sid;
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -3204,10 +3204,10 @@ static int get_classes_callback(void *k, void *d, void *args)
 }
 
 int security_get_classes(struct selinux_state *state,
-			 char ***classes, int *nclasses)
+						 char ***classes, int *nclasses)
 {
 	struct policydb *policydb = &state->ss->policydb;
-	int rc;
+	int rc, i;
 
 	if (!selinux_initialized(state)) {
 		*nclasses = 0;
@@ -3224,15 +3224,30 @@ int security_get_classes(struct selinux_state *state,
 		goto out;
 
 	rc = hashtab_map(policydb->p_classes.table, get_classes_callback,
-			*classes);
-	if (rc) {
-		int i;
-		for (i = 0; i < *nclasses; i++)
-			kfree((*classes)[i]);
-		kfree(*classes);
+					 *classes);
+	if (rc)
+		goto err;
+
+	/*
+	 * The class symtab may be sparse, which policydb_class_isvalid() exists
+	 * to absorb; the callback fills this array by value, so an unclaimed
+	 * one leaves a NULL that sel_make_classes() hands to sel_make_dir().
+	 */
+	for (i = 0; i < *nclasses; i++) {
+		if (!(*classes)[i]) {
+			rc = -EINVAL;
+			goto err;
+		}
 	}
 
-out:
+	out:
+	read_unlock(&state->ss->policy_rwlock);
+	return rc;
+
+	err:
+	for (i = 0; i < *nclasses; i++)
+		kfree((*classes)[i]);
+	kfree(*classes);
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -3251,7 +3266,7 @@ static int get_permissions_callback(void *k, void *d, void *args)
 }
 
 int security_get_permissions(struct selinux_state *state,
-			     char *class, char ***perms, int *nperms)
+							 char *class, char ***perms, int *nperms)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	int rc, i;
@@ -3263,7 +3278,7 @@ int security_get_permissions(struct selinux_state *state,
 	match = hashtab_search(policydb->p_classes.table, class);
 	if (!match) {
 		pr_err("SELinux: %s:  unrecognized class %s\n",
-			__func__, class);
+			   __func__, class);
 		goto out;
 	}
 
@@ -3275,21 +3290,21 @@ int security_get_permissions(struct selinux_state *state,
 
 	if (match->comdatum) {
 		rc = hashtab_map(match->comdatum->permissions.table,
-				get_permissions_callback, *perms);
+						 get_permissions_callback, *perms);
 		if (rc)
 			goto err;
 	}
 
 	rc = hashtab_map(match->permissions.table, get_permissions_callback,
-			*perms);
+					 *perms);
 	if (rc)
 		goto err;
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 
-err:
+	err:
 	read_unlock(&state->ss->policy_rwlock);
 	for (i = 0; i < *nperms; i++)
 		kfree((*perms)[i]);
@@ -3318,7 +3333,7 @@ int security_get_allow_unknown(struct selinux_state *state)
  *
  */
 int security_policycap_supported(struct selinux_state *state,
-				 unsigned int req_cap)
+								 unsigned int req_cap)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	int rc;
@@ -3362,27 +3377,27 @@ int selinux_audit_rule_init(u32 field, u32 op, char *rulestr, void **vrule)
 		return -EOPNOTSUPP;
 
 	switch (field) {
-	case AUDIT_SUBJ_USER:
-	case AUDIT_SUBJ_ROLE:
-	case AUDIT_SUBJ_TYPE:
-	case AUDIT_OBJ_USER:
-	case AUDIT_OBJ_ROLE:
-	case AUDIT_OBJ_TYPE:
-		/* only 'equals' and 'not equals' fit user, role, and type */
-		if (op != Audit_equal && op != Audit_not_equal)
-			return -EINVAL;
+		case AUDIT_SUBJ_USER:
+		case AUDIT_SUBJ_ROLE:
+		case AUDIT_SUBJ_TYPE:
+		case AUDIT_OBJ_USER:
+		case AUDIT_OBJ_ROLE:
+		case AUDIT_OBJ_TYPE:
+			/* only 'equals' and 'not equals' fit user, role, and type */
+			if (op != Audit_equal && op != Audit_not_equal)
+				return -EINVAL;
 		break;
-	case AUDIT_SUBJ_SEN:
-	case AUDIT_SUBJ_CLR:
-	case AUDIT_OBJ_LEV_LOW:
-	case AUDIT_OBJ_LEV_HIGH:
-		/* we do not allow a range, indicated by the presence of '-' */
-		if (strchr(rulestr, '-'))
-			return -EINVAL;
+		case AUDIT_SUBJ_SEN:
+		case AUDIT_SUBJ_CLR:
+		case AUDIT_OBJ_LEV_LOW:
+		case AUDIT_OBJ_LEV_HIGH:
+			/* we do not allow a range, indicated by the presence of '-' */
+			if (strchr(rulestr, '-'))
+				return -EINVAL;
 		break;
-	default:
-		/* only the above fields are valid */
-		return -EINVAL;
+		default:
+			/* only the above fields are valid */
+			return -EINVAL;
 	}
 
 	tmprule = kzalloc(sizeof(struct selinux_audit_rule), GFP_KERNEL);
@@ -3396,42 +3411,42 @@ int selinux_audit_rule_init(u32 field, u32 op, char *rulestr, void **vrule)
 	tmprule->au_seqno = state->ss->latest_granting;
 
 	switch (field) {
-	case AUDIT_SUBJ_USER:
-	case AUDIT_OBJ_USER:
-		rc = -EINVAL;
-		userdatum = hashtab_search(policydb->p_users.table, rulestr);
-		if (!userdatum)
-			goto out;
+		case AUDIT_SUBJ_USER:
+		case AUDIT_OBJ_USER:
+			rc = -EINVAL;
+			userdatum = hashtab_search(policydb->p_users.table, rulestr);
+			if (!userdatum)
+				goto out;
 		tmprule->au_ctxt.user = userdatum->value;
 		break;
-	case AUDIT_SUBJ_ROLE:
-	case AUDIT_OBJ_ROLE:
-		rc = -EINVAL;
-		roledatum = hashtab_search(policydb->p_roles.table, rulestr);
-		if (!roledatum)
-			goto out;
+		case AUDIT_SUBJ_ROLE:
+		case AUDIT_OBJ_ROLE:
+			rc = -EINVAL;
+			roledatum = hashtab_search(policydb->p_roles.table, rulestr);
+			if (!roledatum)
+				goto out;
 		tmprule->au_ctxt.role = roledatum->value;
 		break;
-	case AUDIT_SUBJ_TYPE:
-	case AUDIT_OBJ_TYPE:
-		rc = -EINVAL;
-		typedatum = hashtab_search(policydb->p_types.table, rulestr);
-		if (!typedatum)
-			goto out;
+		case AUDIT_SUBJ_TYPE:
+		case AUDIT_OBJ_TYPE:
+			rc = -EINVAL;
+			typedatum = hashtab_search(policydb->p_types.table, rulestr);
+			if (!typedatum)
+				goto out;
 		tmprule->au_ctxt.type = typedatum->value;
 		break;
-	case AUDIT_SUBJ_SEN:
-	case AUDIT_SUBJ_CLR:
-	case AUDIT_OBJ_LEV_LOW:
-	case AUDIT_OBJ_LEV_HIGH:
-		rc = mls_from_string(policydb, rulestr, &tmprule->au_ctxt,
-				     GFP_ATOMIC);
-		if (rc)
-			goto out;
+		case AUDIT_SUBJ_SEN:
+		case AUDIT_SUBJ_CLR:
+		case AUDIT_OBJ_LEV_LOW:
+		case AUDIT_OBJ_LEV_HIGH:
+			rc = mls_from_string(policydb, rulestr, &tmprule->au_ctxt,
+								 GFP_ATOMIC);
+			if (rc)
+				goto out;
 		break;
 	}
 	rc = 0;
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 
 	if (rc) {
@@ -3452,17 +3467,17 @@ int selinux_audit_rule_known(struct audit_krule *rule)
 	for (i = 0; i < rule->field_count; i++) {
 		struct audit_field *f = &rule->fields[i];
 		switch (f->type) {
-		case AUDIT_SUBJ_USER:
-		case AUDIT_SUBJ_ROLE:
-		case AUDIT_SUBJ_TYPE:
-		case AUDIT_SUBJ_SEN:
-		case AUDIT_SUBJ_CLR:
-		case AUDIT_OBJ_USER:
-		case AUDIT_OBJ_ROLE:
-		case AUDIT_OBJ_TYPE:
-		case AUDIT_OBJ_LEV_LOW:
-		case AUDIT_OBJ_LEV_HIGH:
-			return 1;
+			case AUDIT_SUBJ_USER:
+			case AUDIT_SUBJ_ROLE:
+			case AUDIT_SUBJ_TYPE:
+			case AUDIT_SUBJ_SEN:
+			case AUDIT_SUBJ_CLR:
+			case AUDIT_OBJ_USER:
+			case AUDIT_OBJ_ROLE:
+			case AUDIT_OBJ_TYPE:
+			case AUDIT_OBJ_LEV_LOW:
+			case AUDIT_OBJ_LEV_HIGH:
+				return 1;
 		}
 	}
 
@@ -3470,7 +3485,7 @@ int selinux_audit_rule_known(struct audit_krule *rule)
 }
 
 int selinux_audit_rule_match(u32 sid, u32 field, u32 op, void *vrule,
-			     struct audit_context *actx)
+							 struct audit_context *actx)
 {
 	struct selinux_state *state = &selinux_state;
 	struct context *ctxt;
@@ -3493,87 +3508,87 @@ int selinux_audit_rule_match(u32 sid, u32 field, u32 op, void *vrule,
 	ctxt = sidtab_search(state->ss->sidtab, sid);
 	if (unlikely(!ctxt)) {
 		WARN_ONCE(1, "selinux_audit_rule_match: unrecognized SID %d\n",
-			  sid);
+				  sid);
 		match = -ENOENT;
 		goto out;
 	}
 
 	/* a field/op pair that is not caught here will simply fall through
-	   without a match */
+	 *	   without a match */
 	switch (field) {
-	case AUDIT_SUBJ_USER:
-	case AUDIT_OBJ_USER:
-		switch (op) {
-		case Audit_equal:
-			match = (ctxt->user == rule->au_ctxt.user);
+		case AUDIT_SUBJ_USER:
+		case AUDIT_OBJ_USER:
+			switch (op) {
+				case Audit_equal:
+					match = (ctxt->user == rule->au_ctxt.user);
+					break;
+				case Audit_not_equal:
+					match = (ctxt->user != rule->au_ctxt.user);
+					break;
+			}
 			break;
-		case Audit_not_equal:
-			match = (ctxt->user != rule->au_ctxt.user);
-			break;
-		}
-		break;
-	case AUDIT_SUBJ_ROLE:
-	case AUDIT_OBJ_ROLE:
-		switch (op) {
-		case Audit_equal:
-			match = (ctxt->role == rule->au_ctxt.role);
-			break;
-		case Audit_not_equal:
-			match = (ctxt->role != rule->au_ctxt.role);
-			break;
-		}
-		break;
-	case AUDIT_SUBJ_TYPE:
-	case AUDIT_OBJ_TYPE:
-		switch (op) {
-		case Audit_equal:
-			match = (ctxt->type == rule->au_ctxt.type);
-			break;
-		case Audit_not_equal:
-			match = (ctxt->type != rule->au_ctxt.type);
-			break;
-		}
-		break;
-	case AUDIT_SUBJ_SEN:
-	case AUDIT_SUBJ_CLR:
-	case AUDIT_OBJ_LEV_LOW:
-	case AUDIT_OBJ_LEV_HIGH:
-		level = ((field == AUDIT_SUBJ_SEN ||
-			  field == AUDIT_OBJ_LEV_LOW) ?
-			 &ctxt->range.level[0] : &ctxt->range.level[1]);
-		switch (op) {
-		case Audit_equal:
-			match = mls_level_eq(&rule->au_ctxt.range.level[0],
-					     level);
-			break;
-		case Audit_not_equal:
-			match = !mls_level_eq(&rule->au_ctxt.range.level[0],
-					      level);
-			break;
-		case Audit_lt:
-			match = (mls_level_dom(&rule->au_ctxt.range.level[0],
-					       level) &&
-				 !mls_level_eq(&rule->au_ctxt.range.level[0],
-					       level));
-			break;
-		case Audit_le:
-			match = mls_level_dom(&rule->au_ctxt.range.level[0],
-					      level);
-			break;
-		case Audit_gt:
-			match = (mls_level_dom(level,
-					      &rule->au_ctxt.range.level[0]) &&
-				 !mls_level_eq(level,
-					       &rule->au_ctxt.range.level[0]));
-			break;
-		case Audit_ge:
-			match = mls_level_dom(level,
-					      &rule->au_ctxt.range.level[0]);
-			break;
-		}
+				case AUDIT_SUBJ_ROLE:
+				case AUDIT_OBJ_ROLE:
+					switch (op) {
+						case Audit_equal:
+							match = (ctxt->role == rule->au_ctxt.role);
+							break;
+						case Audit_not_equal:
+							match = (ctxt->role != rule->au_ctxt.role);
+							break;
+					}
+					break;
+						case AUDIT_SUBJ_TYPE:
+						case AUDIT_OBJ_TYPE:
+							switch (op) {
+								case Audit_equal:
+									match = (ctxt->type == rule->au_ctxt.type);
+									break;
+								case Audit_not_equal:
+									match = (ctxt->type != rule->au_ctxt.type);
+									break;
+							}
+							break;
+								case AUDIT_SUBJ_SEN:
+								case AUDIT_SUBJ_CLR:
+								case AUDIT_OBJ_LEV_LOW:
+								case AUDIT_OBJ_LEV_HIGH:
+									level = ((field == AUDIT_SUBJ_SEN ||
+									field == AUDIT_OBJ_LEV_LOW) ?
+									&ctxt->range.level[0] : &ctxt->range.level[1]);
+									switch (op) {
+										case Audit_equal:
+											match = mls_level_eq(&rule->au_ctxt.range.level[0],
+																 level);
+											break;
+										case Audit_not_equal:
+											match = !mls_level_eq(&rule->au_ctxt.range.level[0],
+																  level);
+											break;
+										case Audit_lt:
+											match = (mls_level_dom(&rule->au_ctxt.range.level[0],
+																   level) &&
+																   !mls_level_eq(&rule->au_ctxt.range.level[0],
+																				 level));
+											break;
+										case Audit_le:
+											match = mls_level_dom(&rule->au_ctxt.range.level[0],
+																  level);
+											break;
+										case Audit_gt:
+											match = (mls_level_dom(level,
+																   &rule->au_ctxt.range.level[0]) &&
+																   !mls_level_eq(level,
+																				 &rule->au_ctxt.range.level[0]));
+											break;
+										case Audit_ge:
+											match = mls_level_dom(level,
+																  &rule->au_ctxt.range.level[0]);
+											break;
+									}
 	}
 
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return match;
 }
@@ -3616,7 +3631,7 @@ __initcall(aurule_init);
  *
  */
 static void security_netlbl_cache_add(struct netlbl_lsm_secattr *secattr,
-				      u32 sid)
+									  u32 sid)
 {
 	u32 *sid_cache;
 
@@ -3651,8 +3666,8 @@ static void security_netlbl_cache_add(struct netlbl_lsm_secattr *secattr,
  *
  */
 int security_netlbl_secattr_to_sid(struct selinux_state *state,
-				   struct netlbl_lsm_secattr *secattr,
-				   u32 *sid)
+								   struct netlbl_lsm_secattr *secattr,
+								   u32 *sid)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	struct sidtab *sidtab = state->ss->sidtab;
@@ -3703,9 +3718,9 @@ int security_netlbl_secattr_to_sid(struct selinux_state *state,
 
 	read_unlock(&state->ss->policy_rwlock);
 	return 0;
-out_free:
+	out_free:
 	ebitmap_destroy(&ctx_new.range.level[0].cat);
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -3721,7 +3736,7 @@ out:
  *
  */
 int security_netlbl_sid_to_secattr(struct selinux_state *state,
-				   u32 sid, struct netlbl_lsm_secattr *secattr)
+								   u32 sid, struct netlbl_lsm_secattr *secattr)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	int rc;
@@ -3739,7 +3754,7 @@ int security_netlbl_sid_to_secattr(struct selinux_state *state,
 
 	rc = -ENOMEM;
 	secattr->domain = kstrdup(sym_name(policydb, SYM_TYPES, ctx->type - 1),
-				  GFP_ATOMIC);
+							  GFP_ATOMIC);
 	if (secattr->domain == NULL)
 		goto out;
 
@@ -3747,7 +3762,7 @@ int security_netlbl_sid_to_secattr(struct selinux_state *state,
 	secattr->flags |= NETLBL_SECATTR_DOMAIN_CPY | NETLBL_SECATTR_SECID;
 	mls_export_netlbl_lvl(policydb, ctx, secattr);
 	rc = mls_export_netlbl_cat(policydb, ctx, secattr);
-out:
+	out:
 	read_unlock(&state->ss->policy_rwlock);
 	return rc;
 }
@@ -3760,7 +3775,7 @@ out:
  *
  */
 int security_read_policy(struct selinux_state *state,
-			 void **data, size_t *len)
+						 void **data, size_t *len)
 {
 	struct policydb *policydb = &state->ss->policydb;
 	int rc;
